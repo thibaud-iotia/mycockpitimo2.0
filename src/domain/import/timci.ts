@@ -67,7 +67,7 @@ export const prettyLabel = (raw: string): string => {
     .replace(/\s+/g, ' ')
     .split(' ')
     .map((w) => {
-      const core = w.replace(/^[(\[]+|[)\],.:;]+$/g, '');
+      const core = w.replace(/^[([]+|[)\],.:;]+$/g, '');
       if (ACRONYMS.has(core.toUpperCase()) && core === core.toUpperCase()) return w;
       if (/^[A-Z]$/.test(core)) return w; // building letters: "BAT A"
       const lower = w.toLowerCase();
@@ -211,7 +211,10 @@ const parseStatement = (page: PdfPage): ParsedStatement | null => {
         .map((i) => i.str.trim())
         .join(' ');
       let debit = 0, credit = 0;
-      for (const a of amounts) (center(a) < split ? (debit += parseAmount(a.str)) : (credit += parseAmount(a.str)));
+      for (const a of amounts) {
+        if (center(a) < split) debit += parseAmount(a.str);
+        else credit += parseAmount(a.str);
+      }
       entries.push({ date, label, debit: round2(debit), credit: round2(credit) });
       continue;
     }

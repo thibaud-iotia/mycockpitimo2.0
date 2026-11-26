@@ -160,7 +160,7 @@ const toSession = (u: { id: string; email?: string | null } | null | undefined):
 
 const OTHER_BUILDING = 'Cet appel concerne un autre immeuble que votre copropriété.';
 
-const safeName = (name: string) => name.replace(/[^\w.\-]+/g, '_');
+const safeName = (name: string) => name.replace(/[^\w.-]+/g, '_');
 
 export class SupabaseRepository implements Repository {
   readonly mode = 'supabase' as const;

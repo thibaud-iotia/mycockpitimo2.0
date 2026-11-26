@@ -58,6 +58,8 @@ export function Assistant({ engine = localAssistant, replyDelayMs = 700 }: { eng
       setParams({}, { replace: true });
       void ask(q);
     }
+    // Mount only: the question is asked once, later param changes are ours.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
