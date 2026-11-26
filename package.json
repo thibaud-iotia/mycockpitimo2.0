@@ -18,7 +18,7 @@
     "electron:dev": "concurrently -k \"vite --port 5173 --strictPort\" \"wait-on tcp:5173 && cross-env ELECTRON_START_URL=http://localhost:5173 electron .\"",
     "electron:start": "npm run build && electron .",
     "electron:pack": "npm run build && electron-builder --dir",
-    "electron:dist": "npm run build && electron-builder",
+    "electron:dist": "npm run build && electron-builder --win",
     "fixtures": "node scripts/make-fixture-pdf.mjs",
     "supabase:types": "supabase gen types typescript --local > src/data/supabase/database.types.ts",
     "lint": "eslint . --max-warnings 0"
@@ -34,14 +34,13 @@
       "output": "release"
     },
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "artifactName": "Mycockpitimo-Setup-${version}.${ext}"
     },
-    "mac": {
-      "target": "dmg",
-      "category": "public.app-category.finance"
-    },
-    "linux": {
-      "target": "AppImage"
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Mycockpitimo"
     }
   },
   "dependencies": {

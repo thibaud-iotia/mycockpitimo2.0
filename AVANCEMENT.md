@@ -9,9 +9,9 @@ Mettre en œuvre les maquettes Mycockpitimo (vérification des charges de coprop
 
 | Cible | Comment |
 |---|---|
-| Web | Build Vite statique, hébergeable n'importe où (sous-dossier compris, `base: './'`) |
+| Web | Build Vite statique, hébergeable n'importe où (sous-dossier compris, `base: './'`). **Cible : GitHub Pages** (`.github/workflows/pages.yml`, vérifié servi depuis un sous-dossier) |
 | Mobile (raccourci iPhone) | PWA : manifeste, icône `apple-touch-icon`, `apple-mobile-web-app-capable`, service worker (démarrage hors ligne). « Partager › Sur l'écran d'accueil » dans Safari |
-| Desktop | Electron charge le même build (`dist/index.html`) ; export PDF natif via IPC |
+| Desktop (**Windows seul**) | Electron charge le même build (`dist/index.html`) ; export PDF natif via IPC ; installeur NSIS |
 
 ## 2. Choix techniques
 
@@ -153,10 +153,11 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [ ] Assistant : déployer la fonction (`npx supabase functions deploy assistant`, `npx supabase secrets set ANTHROPIC_API_KEY=…`) et l'essayer sur de vraies questions (non testé contre l'API réelle : tests avec client simulé) ; réponses en flux (streaming) si la latence gêne
 - [ ] Paiement réel (lien syndic, virement ou prestataire) : plus tard ; pour l'instant le bouton enregistre le paiement
 - [ ] Notifications (rappels J-7/J-1, alertes d'écart) : préférences stockées, envoi non implémenté (web push / e-mail / cron Supabase)
-- [ ] Invitations pour rejoindre une copro existante (aujourd'hui chaque onboarding crée sa copro : choix de sécurité, cf. migration)
-- [ ] Données « copro » (santé, budget, benchmark, documents, AG) : alimentées par le seed ; prévoir qui les saisit (syndic ? conseil syndical ? import ?)
+- [ ] **Données « copro »** (santé, budget, benchmark, documents, AG) : alimentées par le seed seulement. Rôle unique = copropriétaire ⇒ c'est lui qui les saisit ou les importe (écrans de saisie à faire ; aujourd'hui vides pour un nouveau compte Supabase)
+- Pas d'invitations ni de rôles conseil syndical / syndic (décision 26/11 : copropriétaire seul)
 - [ ] Brancher les fichiers de documents (Storage `documents`) et le cache hors ligne réel (le code de cache existe, il manque les URLs signées)
-- [ ] Signature/notarisation des binaires Electron, mises à jour automatiques
+- [ ] Signature du binaire Windows (certificat de signature de code) et mises à jour automatiques
+- [ ] GitHub : créer le dépôt (fait par le propriétaire), activer Pages (« Source : GitHub Actions »), renseigner les variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (vides ⇒ site en mode démo) et ajouter l'URL Pages dans Supabase Auth (Site URL / Redirect URLs)
 - [ ] Générer les types Supabase (`npm run supabase:types`) une fois la stack lancée
 
 ## 7. Questions ouvertes
@@ -167,6 +168,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 4. **Chiffres de la maquette** (+4,7 %, 3,1 %/an, score 78) : on garde les valeurs calculées ?
 5. ~~Paiement~~ : **décidé** — bouton qui enregistre le paiement des échéances sélectionnées ; vrai paiement plus tard.
 6. ~~Multi-lots~~ : **fait** (une copro, plusieurs lots). Multi-copros (bailleur) : toujours ouvert.
-7. **Rôles** : copropriétaire seul, ou aussi conseil syndical / syndic qui alimentent les données copro ?
-8. **Hébergement** web (Vercel, Netlify, Supabase hosting…) et nom de domaine pour la PWA ?
-9. **Desktop** : quelles plateformes distribuer (Windows seul ? macOS ⇒ certificat Apple) ?
+7. ~~Rôles~~ : **décidé** — copropriétaire seul.
+8. ~~Hébergement~~ : **décidé** — GitHub Pages pour l'instant (pas de domaine).
+9. ~~Desktop~~ : **décidé** — Windows seul.
+10. **Données copro** : quelles données le copropriétaire saisit-il lui-même (santé, budget, documents, AG) et sous quelle forme (formulaires, import de PDF d'AG) ?

@@ -50,9 +50,10 @@ jobs:
           retention-days: 7
 
   electron:
-    name: E2E Electron (smoke)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    name: E2E Electron (smoke, Windows)
+    # The desktop app ships for Windows only.
+    runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,8 +61,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: sudo apt-get update && sudo apt-get install -y xvfb
-      # Electron needs a display; the sandbox needs user namespaces, unavailable on hosted runners.
-      - run: xvfb-run --auto-servernum npm run test:e2e:electron
-        env:
-          ELECTRON_DISABLE_SANDBOX: '1'
+      - run: npm run test:e2e:electron
