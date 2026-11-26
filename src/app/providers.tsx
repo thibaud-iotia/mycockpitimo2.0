@@ -89,7 +89,8 @@ export const COCKPIT_KEY = ['cockpit'] as const;
 export function useCockpit() {
   const repo = useRepo();
   const { session } = useSession();
-  return useQuery({ queryKey: [...COCKPIT_KEY, session?.userId], queryFn: () => repo.getCockpit(), enabled: !!session });
+  // Back online: reload at once, which also sends the changes queued offline (Supabase mode).
+  return useQuery({ queryKey: [...COCKPIT_KEY, session?.userId], queryFn: () => repo.getCockpit(), enabled: !!session, refetchOnReconnect: 'always' });
 }
 
 /** Cockpit snapshot + derived figures. Only call below <RequireCockpit>, which guarantees data is loaded. */

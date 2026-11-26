@@ -6,6 +6,7 @@ import type { ParsedChargeCall } from '@/domain/import';
 import { planImport, type ImportPlan } from '@/domain/import/apply';
 import type { PaymentInput } from '@/domain/payment';
 import { budgetItemsOf, type AssemblyInput, type BudgetInput, type DocumentInput } from '@/domain/coproData';
+import { applyOp, incidentTitle, opLabel, type PendingOp } from '@/domain/pendingOps';
 import { buildSchedule, fiscalYearOf } from '@/domain/schedule';
 import type {
   AccountEntry,
@@ -27,8 +28,9 @@ import type {
 } from '@/domain/types';
 import { indexedDbBlobStore } from '../blobStore';
 import { OfflineFiles } from '../offlineFiles';
+import { OfflineQueue, type QueuedOp } from '../offlineQueue';
 import { AuthError, type ImportResult, type ProgressFn, type Repository, type Session } from '../repository';
-import { loadWithSnapshot, SNAPSHOT_KEY } from '../snapshot';
+import { isNetworkError, loadWithSnapshot, SNAPSHOT_KEY } from '../snapshot';
 import { safeStorage, type KeyValueStore } from '../storage';
 
 // Rows come untyped from PostgREST; the mappers below are the typed boundary.
@@ -176,6 +178,21 @@ export const mapDocument = (r: Row): CoproDocument => ({
   sizeBytes: num(r.size_bytes),
 });
 
+/** Insert of a row whose id was made on the device: already there (replayed change) counts as done. */
+const insertedOnce = (res: { error: { message: string; code?: string } | null }) => {
+  if (res.error && res.error.code !== '23505') throw new Error(res.error.message);
+};
+
+/** A change that carries a file cannot wait in the offline queue. */
+const needsNetwork = async <T>(what: string, fn: () => Promise<T>): Promise<T> => {
+  try {
+    return await fn();
+  } catch (e) {
+    if (isNetworkError(e)) throw new Error(`Connexion nécessaire pour ${what}.`);
+    throw e;
+  }
+};
+
 const must = <T>(res: { data: T | null; error: { message: string } | null }): T => {
   if (res.error) throw new Error(res.error.message);
   return res.data as T;
@@ -192,6 +209,8 @@ export class SupabaseRepository implements Repository {
   readonly mode = 'supabase' as const;
   private kv: KeyValueStore;
   private offline: OfflineFiles;
+  private queue: OfflineQueue;
+  private flushing: Promise<void> | null = null;
 
   constructor(
     private sb: SupabaseClient,
@@ -199,6 +218,103 @@ export class SupabaseRepository implements Repository {
   ) {
     this.kv = opts.kv ?? safeStorage();
     this.offline = opts.offline ?? new OfflineFiles(this.kv, indexedDbBlobStore({ strict: true }), 'mci_offline_docs_sb');
+    this.queue = new OfflineQueue(this.kv);
+  }
+
+  // ---------- offline queue ----------
+  /**
+   * Every change goes through here: sent at once when possible, else (no network) queued on the device and
+   * shown on the cockpit until it is sent. Order is kept: earlier queued changes are sent first.
+   */
+  private async write(op: PendingOp) {
+    const uid = await this.uid();
+    const entry: QueuedOp = { id: crypto.randomUUID(), uid, at: new Date().toISOString(), op };
+    await this.flush(uid);
+    if (this.queue.list(uid).length === 0) {
+      try {
+        return await this.send(entry);
+      } catch (e) {
+        if (!isNetworkError(e)) throw e;
+      }
+    }
+    this.queue.push(entry);
+  }
+
+  /** Sends queued changes in order; stops at the first network failure. A change the server refuses is dropped and reported. */
+  private flush(uid: string): Promise<void> {
+    // One flush at a time (a change and a refresh can both trigger one); reset once settled, in a later tick.
+    this.flushing ??= this.sendQueued(uid).finally(() => {
+      this.flushing = null;
+    });
+    return this.flushing;
+  }
+
+  private async sendQueued(uid: string) {
+    for (const entry of this.queue.list(uid)) {
+      try {
+        await this.send(entry);
+      } catch (e) {
+        if (isNetworkError(e)) return;
+        this.queue.fail({ uid, label: opLabel(entry.op), message: e instanceof Error ? e.message : String(e) });
+      }
+      this.queue.remove(entry.id);
+    }
+  }
+
+  private async send({ id, uid, op }: QueuedOp): Promise<void> {
+    switch (op.kind) {
+      case 'recordPayment':
+        must(await this.sb.rpc('record_payment', { p_call_ids: op.input.callIds, p_amount: op.input.amount, p_request_id: id }));
+        return;
+      case 'saveBudget': {
+        const input = op.input;
+        must(
+          await this.sb.rpc('save_budget', {
+            p_year: input.year,
+            p_items: budgetItemsOf(input),
+            p_unpaid_rate: input.unpaidRate,
+            p_budget_executed_rate: input.budgetExecutedRate,
+            p_works_fund_target: input.worksFundTarget,
+          }),
+        );
+        return;
+      }
+      case 'saveAssembly':
+        must(await this.sb.rpc('save_assembly', { p_payload: op.input ? toAssemblyPayload(op.input) : null }));
+        return;
+      case 'setRsvp':
+        must(await this.sb.from('assembly_rsvps').upsert({ assembly_id: op.assemblyId, user_id: uid, response: op.rsvp }));
+        return;
+      case 'setVote':
+        must(await this.sb.from('votes').upsert({ resolution_id: op.resolutionId, user_id: uid, choice: op.choice, updated_at: new Date().toISOString() }));
+        return;
+      case 'createIncident':
+        insertedOnce(await this.sb.from('incidents').insert(await this.incidentRow(uid, op.incident, null)));
+        return;
+      case 'updatePrefs': {
+        const p = op.prefs;
+        must(await this.sb.from('notification_prefs').upsert({ user_id: uid, reminders: p.reminders, variance_alerts: p.varianceAlerts, ag_reminder: p.agReminder, alert_threshold: p.alertThreshold }));
+        return;
+      }
+      case 'appendChat':
+        insertedOnce(
+          await this.sb
+            .from('chat_messages')
+            .insert(op.messages.map((m) => ({ id: m.id, user_id: uid, role: m.role, content: m.content, is_draft: m.isDraft, created_at: m.createdAt }))),
+        );
+        return;
+      case 'deleteDocument': {
+        const row = must(await this.sb.from('documents').select('storage_path').eq('id', op.id).maybeSingle()) as Row | null;
+        if (!row) return; // already deleted
+        must(await this.sb.from('documents').delete().eq('id', op.id));
+        if (row.storage_path) await this.sb.storage.from('documents').remove([row.storage_path]);
+        return;
+      }
+    }
+  }
+
+  async clearSyncErrors() {
+    this.queue.clearErrors(await this.uid());
   }
 
   // The session stored on the device (no network round trip, works offline); every query is still checked
@@ -233,6 +349,8 @@ export class SupabaseRepository implements Repository {
   async signOut() {
     // Nothing of the account stays on a shared device: offline documents and the cached snapshot go first.
     this.kv.remove(SNAPSHOT_KEY);
+    const id = (await this.sb.auth.getSession()).data.session?.user.id;
+    if (id) this.queue.clear(id);
     await this.offline.clear();
     await this.sb.auth.signOut();
   }
@@ -244,9 +362,19 @@ export class SupabaseRepository implements Repository {
   // ---------- data ----------
   async getCockpit(): Promise<Cockpit> {
     const uid = await this.uid();
-    const c = await loadWithSnapshot(uid, () => this.loadCockpit(uid), this.kv);
-    if (!c.offlineSince) await this.offline.prune(c.documents.map((d) => d.id));
-    return { ...c, documents: this.offline.mark(c.documents) };
+    await this.flush(uid);
+    const loaded = await loadWithSnapshot(uid, () => this.loadCockpit(uid), this.kv);
+    if (!loaded.offlineSince) await this.offline.prune(loaded.documents.map((d) => d.id));
+    // Changes still waiting are shown as if saved.
+    const pending = this.queue.list(uid);
+    const c = pending.reduce((acc, e) => applyOp(acc, e.op, new Date(e.at), e.id), loaded);
+    const errors = this.queue.errors(uid);
+    return {
+      ...c,
+      documents: this.offline.mark(c.documents),
+      ...(pending.length ? { pendingChanges: pending.length } : {}),
+      ...(errors.length ? { syncErrors: errors.map((e) => `${e.label} : ${e.message}`) } : {}),
+    };
   }
 
   private async loadCockpit(uid: string): Promise<Cockpit> {
@@ -358,9 +486,17 @@ export class SupabaseRepository implements Repository {
     );
   }
 
-  async importChargeCall(file: File, parsed: ParsedChargeCall, onProgress: ProgressFn): Promise<ImportResult> {
+  importChargeCall(file: File, parsed: ParsedChargeCall, onProgress: ProgressFn): Promise<ImportResult> {
+    return needsNetwork('importer un appel de fonds', async () => {
+      const c = await this.getCockpit();
+      if (c.offlineSince) throw new Error('Connexion nécessaire pour importer un appel de fonds.');
+      return this.uploadChargeCall(c, file, parsed, onProgress);
+    });
+  }
+
+  private async uploadChargeCall(current: Cockpit, file: File, parsed: ParsedChargeCall, onProgress: ProgressFn): Promise<ImportResult> {
     const uid = await this.uid();
-    const plan = planImport(await this.getCockpit(), parsed);
+    const plan = planImport(current, parsed);
     if (plan.building === 'other') throw new Error(OTHER_BUILDING);
     const account = must(await this.sb.from('owner_accounts').select('id').eq('owner_id', uid).order('created_at').limit(1).single()) as Row;
     const path = uid + '/' + Date.now() + '_' + safeName(file.name);
@@ -391,39 +527,43 @@ export class SupabaseRepository implements Repository {
   }
 
   async setRsvp(assemblyId: string, rsvp: Rsvp) {
-    must(await this.sb.from('assembly_rsvps').upsert({ assembly_id: assemblyId, user_id: await this.uid(), response: rsvp }));
+    await this.write({ kind: 'setRsvp', assemblyId, rsvp });
   }
 
   async setVote(resolutionId: string, choice: VoteChoice) {
-    must(await this.sb.from('votes').upsert({ resolution_id: resolutionId, user_id: await this.uid(), choice, updated_at: new Date().toISOString() }));
+    await this.write({ kind: 'setVote', resolutionId, choice });
+  }
+
+  private async incidentRow(uid: string, i: { id: string; createdAt: string; category: NewIncident['category']; location: string; description: string }, photo_path: string | null) {
+    const lot = must(await this.sb.from('lots').select('copro_id').eq('owner_id', uid).limit(1).single()) as Row;
+    return {
+      id: i.id,
+      created_at: i.createdAt,
+      copro_id: lot.copro_id,
+      reporter_id: uid,
+      category: i.category,
+      title: incidentTitle(i.category, i.description),
+      location: i.location || 'Parties communes',
+      description: i.description,
+      photo_path,
+      linked_line: i.category === 'Ascenseur' ? 'Ascenseur' : '',
+    };
   }
 
   async createIncident(i: NewIncident) {
-    const uid = await this.uid();
-    const lot = must(await this.sb.from('lots').select('copro_id').eq('owner_id', uid).limit(1).single()) as Row;
-    let photo_path: string | null = null;
-    if (i.photo) {
-      photo_path = `${uid}/${Date.now()}_${safeName(i.photo.name)}`;
-      must(await this.sb.storage.from('incident-photos').upload(photo_path, i.photo));
-    }
-    must(
-      await this.sb.from('incidents').insert({
-        copro_id: lot.copro_id,
-        reporter_id: uid,
-        category: i.category,
-        title: i.category + (i.description ? ' : ' + i.description.slice(0, 40) : ''),
-        location: i.location || 'Parties communes',
-        description: i.description,
-        photo_path,
-        linked_line: i.category === 'Ascenseur' ? 'Ascenseur' : '',
-      }),
-    );
+    const incident = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), category: i.category, location: i.location, description: i.description };
+    if (!i.photo) return this.write({ kind: 'createIncident', incident });
+    const photo = i.photo;
+    await needsNetwork('envoyer une photo', async () => {
+      const uid = await this.uid();
+      const photo_path = `${uid}/${Date.now()}_${safeName(photo.name)}`;
+      must(await this.sb.storage.from('incident-photos').upload(photo_path, photo));
+      insertedOnce(await this.sb.from('incidents').insert(await this.incidentRow(uid, incident, photo_path)));
+    });
   }
 
-  async updatePrefs(p: NotificationPrefs) {
-    must(
-      await this.sb.from('notification_prefs').upsert({ user_id: await this.uid(), reminders: p.reminders, variance_alerts: p.varianceAlerts, ag_reminder: p.agReminder, alert_threshold: p.alertThreshold }),
-    );
+  async updatePrefs(prefs: NotificationPrefs) {
+    await this.write({ kind: 'updatePrefs', prefs });
   }
 
   private async coproId(): Promise<string> {
@@ -432,22 +572,18 @@ export class SupabaseRepository implements Repository {
   }
 
   async saveBudget(input: BudgetInput) {
-    must(
-      await this.sb.rpc('save_budget', {
-        p_year: input.year,
-        p_items: budgetItemsOf(input),
-        p_unpaid_rate: input.unpaidRate,
-        p_budget_executed_rate: input.budgetExecutedRate,
-        p_works_fund_target: input.worksFundTarget,
-      }),
-    );
+    await this.write({ kind: 'saveBudget', input });
   }
 
   async saveAssembly(input: AssemblyInput | null) {
-    must(await this.sb.rpc('save_assembly', { p_payload: input ? toAssemblyPayload(input) : null }));
+    await this.write({ kind: 'saveAssembly', input });
   }
 
-  async addDocument(file: File, meta: DocumentInput) {
+  addDocument(file: File, meta: DocumentInput) {
+    return needsNetwork('ajouter un document', () => this.uploadDocument(file, meta));
+  }
+
+  private async uploadDocument(file: File, meta: DocumentInput) {
     const copro = await this.coproId();
     const path = `${copro}/${crypto.randomUUID()}_${safeName(file.name)}`;
     must(await this.sb.storage.from('documents').upload(path, file, { contentType: 'application/pdf' }));
@@ -464,10 +600,8 @@ export class SupabaseRepository implements Repository {
   }
 
   async deleteDocument(id: string) {
-    const row = must(await this.sb.from('documents').select('storage_path').eq('id', id).single()) as Row;
-    must(await this.sb.from('documents').delete().eq('id', id));
-    if (row.storage_path) await this.sb.storage.from('documents').remove([row.storage_path]);
     await this.offline.drop(id);
+    await this.write({ kind: 'deleteDocument', id });
   }
 
   private async storagePath(id: string): Promise<string | null> {
@@ -486,14 +620,16 @@ export class SupabaseRepository implements Repository {
 
   async setDocumentOffline(doc: { id: string }, on: boolean) {
     if (!on) return this.offline.drop(doc.id);
-    const path = await this.storagePath(doc.id);
-    if (!path) throw new Error('Fichier non disponible pour ce document.');
-    const blob = must(await this.sb.storage.from('documents').download(path)) as Blob;
-    await this.offline.keep(doc.id, new Blob([blob], { type: 'application/pdf' }));
+    await needsNetwork('télécharger le document', async () => {
+      const path = await this.storagePath(doc.id);
+      if (!path) throw new Error('Fichier non disponible pour ce document.');
+      const blob = must(await this.sb.storage.from('documents').download(path)) as Blob;
+      await this.offline.keep(doc.id, new Blob([blob], { type: 'application/pdf' }));
+    });
   }
 
   async recordPayment(input: PaymentInput) {
-    must(await this.sb.rpc('record_payment', { p_call_ids: input.callIds, p_amount: input.amount }));
+    await this.write({ kind: 'recordPayment', input });
   }
 
   async askAssistant(request: LlmRequest): Promise<AssistantReply> {
@@ -508,8 +644,9 @@ export class SupabaseRepository implements Repository {
   }
 
   async appendChat(messages: Omit<ChatMessage, 'id' | 'createdAt'>[]) {
-    const uid = await this.uid();
-    must(await this.sb.from('chat_messages').insert(messages.map((m) => ({ user_id: uid, role: m.role, content: m.content, is_draft: m.isDraft }))));
+    const t = Date.now();
+    // One millisecond apart: the question stays before its answer when sorted by date.
+    await this.write({ kind: 'appendChat', messages: messages.map((m, n) => ({ ...m, id: crypto.randomUUID(), createdAt: new Date(t + n).toISOString() })) });
   }
 
   async exportUserData() {

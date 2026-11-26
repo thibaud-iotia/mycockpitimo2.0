@@ -213,8 +213,12 @@ export interface Cockpit {
   prefs: NotificationPrefs;
   imports: ImportRecord[];
   chat: ChatMessage[];
-  /** Set when the snapshot is the copy kept on the device (no network): time of that copy. Read-only then. */
+  /** Set when the snapshot is the copy kept on the device (no network): time of that copy. */
   offlineSince?: string;
+  /** Changes made offline, shown already but not sent yet (Supabase mode, see domain/pendingOps.ts). */
+  pendingChanges?: number;
+  /** Offline changes the server refused when they were sent ("label : reason"), until dismissed. */
+  syncErrors?: string[];
 }
 
 export interface OnboardingInput {

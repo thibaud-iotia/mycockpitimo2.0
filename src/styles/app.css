@@ -1224,3 +1224,5 @@ p {
   font-size: 14px;
 }
 .pill:disabled { opacity: 0.5; cursor: default; }
+.sync-errors { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+.sync-errors ul { margin: 6px 0 0; padding-left: 18px; }

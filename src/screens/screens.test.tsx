@@ -177,3 +177,20 @@ describe('Onboarding validation', () => {
     expect(validateStep(2, { ...ok, callAmount: '0' })).toMatch(/montant/);
   });
 });
+
+describe('Offline sync notice', () => {
+  it('shows changes waiting to be sent and the ones the server refused', async () => {
+    const repo = new DemoRepository({ store: memoryStore(), tickMs: 1 });
+    const base = repo.getCockpit.bind(repo);
+    let errors: string[] | undefined = ['Vote : resolution not found'];
+    repo.getCockpit = async () => ({ ...(await base()), offlineSince: '2026-11-25T18:00:00', pendingChanges: 2, syncErrors: errors });
+    repo.clearSyncErrors = async () => {
+      errors = undefined;
+    };
+    const { user } = await renderApp('/', { repo });
+    expect(await screen.findByTestId('offline-banner')).toHaveTextContent("Hors ligne · données du 25 novembre 2026 · 18 h 00. 2 modifications en attente d'envoi");
+    expect(screen.getByTestId('sync-errors')).toHaveTextContent('Vote : resolution not found');
+    await user.click(within(screen.getByTestId('sync-errors')).getByRole('button', { name: 'Fermer' }));
+    await waitFor(() => expect(screen.queryByTestId('sync-errors')).not.toBeInTheDocument());
+  });
+});

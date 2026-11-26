@@ -3,7 +3,7 @@ import { dateTimeLong, firstName, initials } from '@/domain/format';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Button, Monogram, Wordmark, cx } from '@/ui/primitives';
 import { NotificationBell } from './NotificationBell';
-import { useCockpit, useCockpitData, useSession, useTheme } from './providers';
+import { useCockpit, useCockpitData, useRepoMutation, useSession, useTheme } from './providers';
 import { useIsDesktop } from './useIsDesktop';
 
 export const TABS: { to: string; label: string; icon: IconName }[] = [
@@ -98,6 +98,40 @@ function BottomNav() {
   );
 }
 
+const changes = (n: number) => `${n} modification${n > 1 ? 's' : ''} en attente d'envoi`;
+
+/** Offline state, changes waiting in the offline queue, and changes the server refused when they were sent. */
+function SyncBanner() {
+  const { c } = useCockpitData();
+  const dismiss = useRepoMutation((r, _: void) => r.clearSyncErrors());
+  const pending = c.pendingChanges ?? 0;
+  return (
+    <>
+      {(c.offlineSince || pending > 0) && (
+        <div className="offline-banner no-print" role="status" data-testid="offline-banner">
+          {c.offlineSince ? `Hors ligne · données du ${dateTimeLong(c.offlineSince)}. ` : ''}
+          {pending > 0 ? `${changes(pending)}, envoi automatique au retour de la connexion.` : 'Vos modifications seront envoyées au retour de la connexion.'}
+        </div>
+      )}
+      {c.syncErrors && c.syncErrors.length > 0 && (
+        <div className="form-error sync-errors no-print" role="alert" data-testid="sync-errors">
+          <div className="grow">
+            <b>Modifications hors ligne non enregistrées</b>
+            <ul>
+              {c.syncErrors.map((e, n) => (
+                <li key={n}>{e}</li>
+              ))}
+            </ul>
+          </div>
+          <Button variant="ghost" size="sm" onClick={() => dismiss.mutate()} disabled={dismiss.isPending}>
+            Fermer
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function AppShell() {
   const desktop = useIsDesktop();
   const { dark } = useTheme();
@@ -129,11 +163,7 @@ export function AppShell() {
               )}
             </div>
           </header>
-          {c.offlineSince && (
-            <div className="offline-banner no-print" role="status" data-testid="offline-banner">
-              Hors ligne · données du {dateTimeLong(c.offlineSince)}. Les modifications reprendront avec la connexion.
-            </div>
-          )}
+          <SyncBanner />
           <Outlet />
         </div>
       </main>

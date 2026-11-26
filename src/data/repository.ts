@@ -50,6 +50,11 @@ export interface Repository {
    * then merges lots, call, lines and account statement.
    */
   importChargeCall(file: File, parsed: ParsedChargeCall, onProgress: ProgressFn): Promise<ImportResult>;
+  /**
+   * Writes below (payment, budget, AG, RSVP, vote, incident without photo, prefs, chat, document removal) are
+   * queued on the device when there is no network (Supabase mode) and sent when it is back. Writes that carry a
+   * file (import, document, incident photo, offline copy) need the connection.
+   */
   /** Record a payment of the selected calls (first version: no bank connection, see domain/payment.ts). */
   recordPayment(input: PaymentInput): Promise<void>;
   /** Copro data entered by the owner (domain/coproData.ts). */
@@ -76,6 +81,8 @@ export interface Repository {
    */
   askAssistant(request: LlmRequest): Promise<AssistantReply>;
   exportUserData(): Promise<unknown>;
+  /** Dismiss the notice of offline changes the server refused (Cockpit.syncErrors). */
+  clearSyncErrors(): Promise<void>;
 }
 
 export class AuthError extends Error {}

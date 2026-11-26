@@ -8,7 +8,8 @@ import { indexedDbBlobStore, memoryBlobStore, type BlobStore } from './blobStore
 import { OfflineFiles } from './offlineFiles';
 import type { ParsedChargeCall } from '@/domain/import';
 import { buildSchedule, fiscalYearOf } from '@/domain/schedule';
-import type { ChatMessage, Cockpit, Incident, NewIncident, NotificationPrefs, OnboardingInput, Rsvp, VoteChoice } from '@/domain/types';
+import { buildIncident } from '@/domain/pendingOps';
+import type { ChatMessage, Cockpit, NewIncident, NotificationPrefs, OnboardingInput, Rsvp, VoteChoice } from '@/domain/types';
 import { AuthError, type ImportResult, type ProgressFn, type Repository, type Session } from './repository';
 import { createSeed } from './seed';
 import { safeStorage, type KeyValueStore } from './storage';
@@ -186,20 +187,8 @@ export class DemoRepository implements Repository {
   }
 
   async createIncident(i: NewIncident) {
-    const incident: Incident = {
-      id: newId('inc'),
-      title: i.category + (i.description ? ' : ' + i.description.slice(0, 40) : ''),
-      category: i.category,
-      location: i.location || 'Parties communes',
-      description: i.description,
-      createdAt: this.now().toISOString(),
-      step: 0,
-      linkedLine: '',
-      hasPhoto: !!i.photo,
-    };
     this.mutate((c) => {
-      const keyword = i.category.toLowerCase();
-      incident.linkedLine = c.lines.find((l) => l.name.toLowerCase().includes(keyword))?.name ?? '';
+      const incident = buildIncident({ ...i, id: newId('inc'), createdAt: this.now().toISOString() }, c, !!i.photo);
       c.incidents = [incident, ...c.incidents];
     });
   }
@@ -261,6 +250,10 @@ export class DemoRepository implements Repository {
 
   async exportUserData() {
     return { exportedAt: this.now().toISOString(), mode: this.mode, data: this.read(), history: this.readArchive() };
+  }
+
+  async clearSyncErrors() {
+    // Demo changes are saved on the device at once: nothing is ever queued.
   }
 
   /** Test/demo helper: restore the mockup dataset. */

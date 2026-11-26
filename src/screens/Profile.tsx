@@ -25,6 +25,8 @@ export function Profile() {
     say('Vos données ont été téléchargées');
   };
   const logout = async () => {
+    const n = c.pendingChanges ?? 0;
+    if (n && !window.confirm(`Modifications faites hors ligne pas encore envoyées : ${n}. Elles seront perdues. Se déconnecter quand même ?`)) return;
     await repo.signOut();
     navigate('/connexion', { replace: true });
   };

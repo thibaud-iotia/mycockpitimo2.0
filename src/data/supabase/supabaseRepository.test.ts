@@ -119,60 +119,176 @@ describe('createRepository', () => {
   });
 });
 
-describe('Supabase offline documents', () => {
-  const fakeClient = (opts: { network?: boolean } = {}) => {
-    const down = { data: null, error: { message: 'TypeError: Failed to fetch' } };
-    const up = opts.network !== false;
-    const signOut = vi.fn(async () => ({ error: null }));
-    const download = vi.fn(async (_path: string) => (up ? { data: new Blob(['%PDF-1.4 pv']), error: null } : down));
-    const row = async () => (up ? { data: { storage_path: 'copro/1_pv.pdf' }, error: null } : down);
-    const client = {
-      auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }), signOut },
-      from: () => ({ select: () => ({ eq: () => ({ single: row, maybeSingle: row }) }) }),
-      storage: { from: () => ({ download, createSignedUrl: async () => ({ data: { signedUrl: 'https://signed/pv' }, error: null }) }) },
-    };
-    return { client: client as unknown as SupabaseClient, signOut, download };
+// Minimal stand-in for the Supabase client: just the calls the offline features make, with a network switch.
+const fakeSupabase = () => {
+  const net = { up: true };
+  const down = { data: null, error: { message: 'TypeError: Failed to fetch' } };
+  const ok = (data: unknown = null) => ({ data, error: null });
+  const sent: [string, unknown][] = [];
+  const refuse = new Map<string, { message: string; code?: string }>();
+  const reply = (what: string, payload: unknown, data: unknown = null) => {
+    if (!net.up) return down;
+    const err = refuse.get(what);
+    if (err) return { data: null, error: err };
+    sent.push([what, payload]);
+    return ok(data);
   };
+  const signOut = vi.fn(async () => ({ error: null }));
+  const download = vi.fn(async (_path: string) => (net.up ? ok(new Blob(['%PDF-1.4 pv'])) : down));
+  const row = async () => (net.up ? ok({ storage_path: 'copro/1_pv.pdf', copro_id: 'copro' }) : down);
+  const client = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }), signOut },
+    rpc: async (fn: string, args: unknown) => reply(`rpc:${fn}`, args),
+    from: (table: string) => ({
+      select: () => ({ eq: () => ({ single: row, maybeSingle: row, limit: () => ({ single: row }), order: () => ({ limit: () => ({ single: row }) }) }) }),
+      upsert: async (v: unknown) => reply(`upsert:${table}`, v),
+      insert: async (v: unknown) => reply(`insert:${table}`, v),
+      delete: () => ({ eq: async (_k: string, id: string) => reply(`delete:${table}`, id) }),
+    }),
+    storage: {
+      from: () => ({
+        download,
+        upload: async (path: string) => reply('storage:upload', path),
+        remove: async (paths: string[]) => reply('storage:remove', paths),
+        createSignedUrl: async () => ok({ signedUrl: 'https://signed/pv' }),
+      }),
+    },
+  };
+  return { client: client as unknown as SupabaseClient, net, sent, refuse, signOut, download };
+};
+
+const offlineRepo = () => {
+  const kv = memoryStore();
+  const offline = new OfflineFiles(kv, memoryBlobStore(), 'k');
+  const sb = fakeSupabase();
+  const repo = new SupabaseRepository(sb.client, { kv, offline });
+  return { kv, offline, sb, repo };
+};
+
+describe('Supabase offline documents', () => {
   const doc = { id: 'd1', name: 'PV', category: 'AG' as const, date: '2026-03-12', sizeBytes: 11 };
 
   it('downloads a copy, opens it without network and wipes it at sign-out', async () => {
-    const kv = memoryStore();
-    const offline = new OfflineFiles(kv, memoryBlobStore(), 'k');
-    const online = fakeClient();
-    const repo = new SupabaseRepository(online.client, { kv, offline });
+    const { kv, offline, sb, repo } = offlineRepo();
     expect(await repo.getDocumentFile(doc)).toBe('https://signed/pv');
 
     await repo.setDocumentOffline(doc, true);
-    expect(online.download).toHaveBeenCalledWith('copro/1_pv.pdf');
-    const cut = new SupabaseRepository(fakeClient({ network: false }).client, { kv, offline });
-    const file = await cut.getDocumentFile(doc);
+    expect(sb.download).toHaveBeenCalledWith('copro/1_pv.pdf');
+    sb.net.up = false;
+    const file = await repo.getDocumentFile(doc);
     expect(file).toBeInstanceOf(Blob);
     expect(await readText(file as Blob)).toBe('%PDF-1.4 pv');
     expect((file as Blob).type).toBe('application/pdf');
 
     kv.set(SNAPSHOT_KEY, '{}');
     await repo.signOut();
-    expect(online.signOut).toHaveBeenCalled();
+    expect(sb.signOut).toHaveBeenCalled();
     expect(kv.get(SNAPSHOT_KEY)).toBeNull();
     expect(offline.ids().size).toBe(0);
   });
 
   it('reports a failed download and keeps nothing', async () => {
-    const kv = memoryStore();
-    const offline = new OfflineFiles(kv, memoryBlobStore(), 'k');
-    const repo = new SupabaseRepository(fakeClient({ network: false }).client, { kv, offline });
-    await expect(repo.setDocumentOffline(doc, true)).rejects.toThrow('Failed to fetch');
+    const { offline, sb, repo } = offlineRepo();
+    sb.net.up = false;
+    await expect(repo.setDocumentOffline(doc, true)).rejects.toThrow('Connexion nécessaire pour télécharger le document.');
     expect(offline.ids().size).toBe(0);
   });
 
   it('opens the app on the copy kept on the device when offline', async () => {
-    const kv = memoryStore();
+    const { kv, offline, sb, repo } = offlineRepo();
     const seed = createSeed();
     kv.set(SNAPSHOT_KEY, JSON.stringify({ uid: 'u1', at: '2026-11-25T18:00:00.000Z', cockpit: seed }));
-    const offline = new OfflineFiles(kv, memoryBlobStore(), 'k');
     await offline.keep(seed.documents[0]!.id, new Blob(['x']));
-    const c = await new SupabaseRepository(fakeClient({ network: false }).client, { kv, offline }).getCockpit();
+    sb.net.up = false;
+    const c = await repo.getCockpit();
     expect(c.offlineSince).toBe('2026-11-25T18:00:00.000Z');
     expect(c.documents.filter((d) => d.offline).map((d) => d.id)).toEqual([seed.documents[0]!.id]);
+  });
+});
+
+describe('Supabase offline queue', () => {
+  const offlineWithSnapshot = () => {
+    const r = offlineRepo();
+    r.kv.set(SNAPSHOT_KEY, JSON.stringify({ uid: 'u1', at: '2026-11-25T18:00:00.000Z', cockpit: createSeed() }));
+    r.sb.net.up = false;
+    return r;
+  };
+
+  it('keeps offline changes, shows them, then sends them in order once', async () => {
+    const { sb, repo } = offlineWithSnapshot();
+    const seed = createSeed();
+    const due = seed.calls.find((x) => !x.paid)!;
+    await repo.recordPayment({ callIds: [due.id], amount: 100 });
+    await repo.setVote(seed.assembly!.resolutions[0]!.id, 'Contre');
+
+    const off = await repo.getCockpit();
+    expect(off.pendingChanges).toBe(2);
+    expect(off.calls.find((x) => x.id === due.id)!.paid).toBe(true);
+    expect(off.account.balanceDue).toBeCloseTo(seed.account.balanceDue! - 100);
+    expect(off.assembly!.resolutions[0]!.vote).toBe('Contre');
+    expect(sb.sent).toEqual([]);
+
+    // Back online: the next change sends the queue first, in order, then itself.
+    sb.net.up = true;
+    await repo.updatePrefs({ ...seed.prefs, agReminder: true });
+    expect(sb.sent.map(([what]) => what)).toEqual(['rpc:record_payment', 'upsert:votes', 'upsert:notification_prefs']);
+    const payment = sb.sent[0]![1] as { p_request_id: string; p_amount: number };
+    expect(payment.p_amount).toBe(100);
+    expect(payment.p_request_id).toMatch(/^[0-9a-f-]{36}$/);
+
+    vi.spyOn(repo as unknown as { loadCockpit: () => Promise<unknown> }, 'loadCockpit').mockResolvedValue(createSeed());
+    const on = await repo.getCockpit();
+    expect(on.pendingChanges).toBeUndefined();
+    expect(sb.sent).toHaveLength(3);
+  });
+
+  it('reports a change the server refuses and drops it', async () => {
+    const { sb, repo } = offlineWithSnapshot();
+    await repo.saveBudget({ year: 2026, items: [{ label: 'Charges', amount: 1000 }], unpaidRate: 0, budgetExecutedRate: 0, worksFundTarget: 0 });
+    await repo.setRsvp(createSeed().assembly!.id, 'Présent');
+    sb.net.up = true;
+    sb.refuse.set('rpc:save_budget', { message: 'not allowed' });
+    vi.spyOn(repo as unknown as { loadCockpit: () => Promise<unknown> }, 'loadCockpit').mockResolvedValue(createSeed());
+
+    const c = await repo.getCockpit();
+    expect(c.syncErrors).toEqual(['Budget de la copropriété : not allowed']);
+    expect(c.pendingChanges).toBeUndefined();
+    expect(sb.sent.map(([what]) => what)).toEqual(['upsert:assembly_rsvps']);
+    await repo.clearSyncErrors();
+    expect((await repo.getCockpit()).syncErrors).toBeUndefined();
+  });
+
+  it('treats rows already inserted as sent (answer lost on the way back)', async () => {
+    const { sb, repo } = offlineWithSnapshot();
+    await repo.appendChat([
+      { role: 'user', content: 'Question', isDraft: false },
+      { role: 'assistant', content: 'Réponse', isDraft: false },
+    ]);
+    await repo.createIncident({ category: 'Fuite', location: 'Cave', description: 'Eau', photo: null });
+    const off = await repo.getCockpit();
+    expect(off.chat.slice(-2).map((m) => m.content)).toEqual(['Question', 'Réponse']);
+    expect(off.incidents[0]).toMatchObject({ category: 'Fuite', location: 'Cave' });
+
+    sb.net.up = true;
+    sb.refuse.set('insert:chat_messages', { message: 'duplicate key value violates unique constraint', code: '23505' });
+    vi.spyOn(repo as unknown as { loadCockpit: () => Promise<unknown> }, 'loadCockpit').mockResolvedValue(createSeed());
+    const c = await repo.getCockpit();
+    expect(c.syncErrors).toBeUndefined();
+    expect(c.pendingChanges).toBeUndefined();
+    const incident = sb.sent.find(([what]) => what === 'insert:incidents')![1] as { id: string };
+    expect(incident.id).toBe(off.incidents[0]!.id);
+  });
+
+  it('needs the connection for files and forgets the queue at sign-out', async () => {
+    const { kv, sb, repo } = offlineWithSnapshot();
+    const photo = new File(['x'], 'fuite.jpg', { type: 'image/jpeg' });
+    await expect(repo.createIncident({ category: 'Fuite', location: '', description: '', photo })).rejects.toThrow('Connexion nécessaire pour envoyer une photo.');
+    await expect(repo.addDocument(new File(['%PDF'], 'pv.pdf'), { name: 'PV', category: 'AG', date: '2026-01-01' })).rejects.toThrow('Connexion nécessaire');
+
+    await repo.deleteDocument('d1');
+    expect((await repo.getCockpit()).documents.some((d) => d.id === 'd1')).toBe(false);
+    await repo.signOut();
+    expect(kv.get('mci_pending_ops')).toBeNull();
+    expect(sb.sent).toEqual([]);
   });
 });
