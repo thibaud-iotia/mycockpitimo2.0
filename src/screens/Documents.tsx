@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { openFile } from '@/app/actions';
 import { useCockpitData, useRepo, useRepoMutation, useToast } from '@/app/providers';
-import { safeStorage } from '@/data/storage';
 import { dateShort, fileSize } from '@/domain/format';
 import { DOCUMENT_CATEGORIES, guessCategory, nameFromFile, validateDocument, type DocumentInput } from '@/domain/coproData';
 import type { CoproDocument, DocumentCategory } from '@/domain/types';
@@ -16,40 +15,6 @@ const TONE: Record<DocumentCategory, [string, string]> = {
   Appels: ['var(--surface-inset)', 'var(--text-heading)'],
 };
 const tag = (cat: DocumentCategory) => (cat === 'Règlement' ? 'RC' : cat.slice(0, 2).toUpperCase());
-
-const OFFLINE_KEY = 'mci_offline_docs';
-const store = safeStorage();
-const CACHE = 'mci-documents';
-
-/** Offline availability is per device: ids in localStorage + file bytes in Cache Storage when a URL exists. */
-function useOffline() {
-  const [ids, setIds] = useState<Set<string>>(() => {
-    try {
-      return new Set(JSON.parse(store.get(OFFLINE_KEY) ?? '[]') as string[]);
-    } catch {
-      return new Set();
-    }
-  });
-  const toggle = async (doc: CoproDocument) => {
-    const next = new Set(ids);
-    const on = !next.has(doc.id);
-    if (on) next.add(doc.id);
-    else next.delete(doc.id);
-    setIds(next);
-    store.set(OFFLINE_KEY, JSON.stringify([...next]));
-    if (doc.url && 'caches' in window) {
-      try {
-        const cache = await caches.open(CACHE);
-        if (on) await cache.add(doc.url);
-        else await cache.delete(doc.url);
-      } catch {
-        /* network or quota error: the flag stays, the file will be fetched online */
-      }
-    }
-    return on;
-  };
-  return { ids, toggle };
-}
 
 /** Import card: a PDF from the device, its name, category and date (guessed from the file, editable). */
 function DocumentImport({ onDone }: { onDone: () => void }) {
@@ -137,7 +102,7 @@ export function Documents() {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<(typeof CATS)[number]>('Tous');
   const [importing, setImporting] = useState(false);
-  const offline = useOffline();
+  const keep = useRepoMutation((r, v: { doc: CoproDocument; on: boolean }) => r.setDocumentOffline(v.doc, v.on));
   const remove = useRepoMutation((r, id: string) => r.deleteDocument(id));
   const docs = c.documents.filter((d) => (cat === 'Tous' || d.category === cat) && d.name.toLowerCase().includes(q.trim().toLowerCase()));
 
@@ -147,8 +112,18 @@ export function Documents() {
       if (!file) return say("Fichier non disponible (document d'exemple)");
       openFile(file, `${d.name}.pdf`);
     } catch {
-      say("Impossible d'ouvrir le document (hors ligne ?)");
+      say(c.offlineSince ? 'Hors ligne : seuls les documents téléchargés s’ouvrent' : "Impossible d'ouvrir le document (hors ligne ?)");
     }
+  };
+  const toggleOffline = (d: CoproDocument) => {
+    const on = !d.offline;
+    keep.mutate(
+      { doc: d, on },
+      {
+        onSuccess: () => say(on ? 'Disponible hors ligne' : 'Retiré du mode hors ligne'),
+        onError: (e) => say(on ? `Téléchargement impossible : ${e.message}` : 'Suppression de la copie impossible'),
+      },
+    );
   };
   const del = (d: CoproDocument) => {
     if (!window.confirm(`Supprimer « ${d.name} » ?`)) return;
@@ -175,7 +150,8 @@ export function Documents() {
       </div>
       <div className="card card--list">
         {docs.map((d) => {
-          const off = offline.ids.has(d.id);
+          const off = !!d.offline;
+          const busy = keep.isPending && keep.variables?.doc.id === d.id;
           const [tint, ink] = TONE[d.category];
           return (
             <div key={d.id} className="doc-row" data-testid="doc-row">
@@ -192,9 +168,10 @@ export function Documents() {
                 type="button"
                 className={cx('pill pill--sm', off && 'pill--on-success')}
                 aria-pressed={off}
-                onClick={async () => say((await offline.toggle(d)) ? 'Disponible hors ligne' : 'Retiré du mode hors ligne')}
+                disabled={busy || (!off && !!c.offlineSince)}
+                onClick={() => toggleOffline(d)}
               >
-                {off ? 'Hors ligne ✓' : 'Télécharger'}
+                {busy ? '…' : off ? 'Hors ligne ✓' : 'Télécharger'}
               </button>
               <button type="button" className="icon-btn icon-btn--sm" aria-label={`Supprimer ${d.name}`} onClick={() => del(d)}>
                 ×

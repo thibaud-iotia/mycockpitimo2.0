@@ -128,7 +128,8 @@ export interface CoproDocument {
   category: DocumentCategory;
   date: string; // ISO date
   sizeBytes: number;
-  url?: string;
+  /** Kept on this device for offline reading (per device, set by the repository). */
+  offline?: boolean;
 }
 
 export type ResolutionImpact =
@@ -212,6 +213,8 @@ export interface Cockpit {
   prefs: NotificationPrefs;
   imports: ImportRecord[];
   chat: ChatMessage[];
+  /** Set when the snapshot is the copy kept on the device (no network): time of that copy. Read-only then. */
+  offlineSince?: string;
 }
 
 export interface OnboardingInput {

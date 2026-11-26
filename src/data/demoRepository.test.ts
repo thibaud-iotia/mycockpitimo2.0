@@ -144,6 +144,8 @@ describe('DemoRepository', () => {
     expect(blob).toBeInstanceOf(Blob);
     expect((blob as Blob).size).toBe(4);
     expect(await repo.getDocumentFile(c.documents.find((d) => d.id === 'd1')!)).toBeNull();
+    await repo.setDocumentOffline(doc, true);
+    expect((await repo.getCockpit()).documents[0]).toMatchObject({ id: doc.id, offline: true });
     await repo.deleteDocument(doc.id);
     expect((await repo.getCockpit()).documents.some((d) => d.id === doc.id)).toBe(false);
     expect(await repo.getDocumentFile(doc)).toBeNull();

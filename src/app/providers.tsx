@@ -112,7 +112,18 @@ export function useRepoMutation<A, R = unknown>(fn: (repo: Repository, arg: A) =
 
 // ---------------------------------------------------------------- root
 export function AppProviders({ repo, children, queryClient }: { repo: Repository; children: ReactNode; queryClient?: QueryClient }) {
-  const [qc] = useState(() => queryClient ?? new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false } } }));
+  // networkMode 'always': offline, queries still run (the repository serves the snapshot kept on the device) and
+  // mutations fail with an error instead of staying paused forever.
+  const [qc] = useState(
+    () =>
+      queryClient ??
+      new QueryClient({
+        defaultOptions: {
+          queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false, networkMode: 'always' },
+          mutations: { networkMode: 'always' },
+        },
+      }),
+  );
   return (
     <RepoCtx.Provider value={repo}>
       <QueryClientProvider client={qc}>

@@ -1,5 +1,5 @@
 /**
- * Files kept on the device in demo mode (documents imported without a backend). IndexedDB stores Blobs
+ * Files kept on the device: documents imported in demo mode, offline copies in Supabase mode. IndexedDB stores Blobs
  * natively and works in browsers, the installed PWA and Electron (file://); when it is unavailable
  * (private mode, tests) an in-memory map keeps the session working.
  */
@@ -42,11 +42,20 @@ const run = async <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
   }
 };
 
-export const indexedDbBlobStore = (): BlobStore => {
+/**
+ * `strict`: a failed write (quota, blocked storage) rejects instead of silently keeping the file in memory
+ * for the session only; used for offline copies, whose whole point is to survive a restart.
+ */
+export const indexedDbBlobStore = ({ strict = false } = {}): BlobStore => {
   const fallback = memoryBlobStore();
   const available = typeof indexedDB !== 'undefined';
   return {
     put: async (k, b) => {
+      if (strict) {
+        if (!available) throw new Error('Stockage indisponible sur cet appareil.');
+        await run('readwrite', (s) => s.put(b, k));
+        return;
+      }
       await fallback.put(k, b);
       if (available) await run('readwrite', (s) => s.put(b, k)).catch(() => undefined);
     },

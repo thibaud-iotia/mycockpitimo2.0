@@ -1,5 +1,5 @@
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { firstName, initials } from '@/domain/format';
+import { dateTimeLong, firstName, initials } from '@/domain/format';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Button, Monogram, Wordmark, cx } from '@/ui/primitives';
 import { NotificationBell } from './NotificationBell';
@@ -129,6 +129,11 @@ export function AppShell() {
               )}
             </div>
           </header>
+          {c.offlineSince && (
+            <div className="offline-banner no-print" role="status" data-testid="offline-banner">
+              Hors ligne · données du {dateTimeLong(c.offlineSince)}. Les modifications reprendront avec la connexion.
+            </div>
+          )}
           <Outlet />
         </div>
       </main>

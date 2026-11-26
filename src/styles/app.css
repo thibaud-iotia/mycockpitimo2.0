@@ -1213,3 +1213,14 @@ p {
 .icon-btn--sm { width: 32px; height: 32px; flex: none; }
 .doc-row__open { border: 0; background: transparent; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
 .doc-row__open:hover .list-row__title { color: var(--brand); }
+
+/* ---------------------------------------------------------------- offline */
+.offline-banner {
+  background: var(--warning-subtle);
+  color: var(--amber-text);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+.pill:disabled { opacity: 0.5; cursor: default; }

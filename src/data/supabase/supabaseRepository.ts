@@ -25,7 +25,11 @@ import type {
   Rsvp,
   VoteChoice,
 } from '@/domain/types';
+import { indexedDbBlobStore } from '../blobStore';
+import { OfflineFiles } from '../offlineFiles';
 import { AuthError, type ImportResult, type ProgressFn, type Repository, type Session } from '../repository';
+import { loadWithSnapshot, SNAPSHOT_KEY } from '../snapshot';
+import { safeStorage, type KeyValueStore } from '../storage';
 
 // Rows come untyped from PostgREST; the mappers below are the typed boundary.
 type Row = Record<string, any>;
@@ -186,12 +190,24 @@ const safeName = (name: string) => name.replace(/[^\w.-]+/g, '_');
 
 export class SupabaseRepository implements Repository {
   readonly mode = 'supabase' as const;
-  constructor(private sb: SupabaseClient) {}
+  private kv: KeyValueStore;
+  private offline: OfflineFiles;
 
+  constructor(
+    private sb: SupabaseClient,
+    opts: { kv?: KeyValueStore; offline?: OfflineFiles } = {},
+  ) {
+    this.kv = opts.kv ?? safeStorage();
+    this.offline = opts.offline ?? new OfflineFiles(this.kv, indexedDbBlobStore({ strict: true }), 'mci_offline_docs_sb');
+  }
+
+  // The session stored on the device (no network round trip, works offline); every query is still checked
+  // server side against the JWT by RLS.
   private async uid(): Promise<string> {
-    const { data } = await this.sb.auth.getUser();
-    if (!data.user) throw new AuthError('Session expirée, reconnectez-vous.');
-    return data.user.id;
+    const { data } = await this.sb.auth.getSession();
+    const id = data.session?.user.id;
+    if (!id) throw new AuthError('Session expirée, reconnectez-vous.');
+    return id;
   }
 
   // ---------- auth ----------
@@ -215,6 +231,9 @@ export class SupabaseRepository implements Repository {
     return toSession(data.user)!;
   }
   async signOut() {
+    // Nothing of the account stays on a shared device: offline documents and the cached snapshot go first.
+    this.kv.remove(SNAPSHOT_KEY);
+    await this.offline.clear();
     await this.sb.auth.signOut();
   }
   async resetPassword(email: string) {
@@ -225,6 +244,12 @@ export class SupabaseRepository implements Repository {
   // ---------- data ----------
   async getCockpit(): Promise<Cockpit> {
     const uid = await this.uid();
+    const c = await loadWithSnapshot(uid, () => this.loadCockpit(uid), this.kv);
+    if (!c.offlineSince) await this.offline.prune(c.documents.map((d) => d.id));
+    return { ...c, documents: this.offline.mark(c.documents) };
+  }
+
+  private async loadCockpit(uid: string): Promise<Cockpit> {
     const profile = must(await this.sb.from('profiles').select('*').eq('id', uid).single()) as Row;
     const prefsRow = (await this.sb.from('notification_prefs').select('*').eq('user_id', uid).maybeSingle()).data as Row | null;
     const prefs: NotificationPrefs = {
@@ -442,13 +467,29 @@ export class SupabaseRepository implements Repository {
     const row = must(await this.sb.from('documents').select('storage_path').eq('id', id).single()) as Row;
     must(await this.sb.from('documents').delete().eq('id', id));
     if (row.storage_path) await this.sb.storage.from('documents').remove([row.storage_path]);
+    await this.offline.drop(id);
+  }
+
+  private async storagePath(id: string): Promise<string | null> {
+    const row = must(await this.sb.from('documents').select('storage_path').eq('id', id).single()) as Row;
+    return row.storage_path ?? null;
   }
 
   async getDocumentFile(doc: { id: string }) {
-    const row = must(await this.sb.from('documents').select('storage_path').eq('id', doc.id).single()) as Row;
-    if (!row.storage_path) return null;
-    const signed = must(await this.sb.storage.from('documents').createSignedUrl(row.storage_path, 300)) as { signedUrl: string };
+    const kept = await this.offline.get(doc.id);
+    if (kept) return kept;
+    const path = await this.storagePath(doc.id);
+    if (!path) return null;
+    const signed = must(await this.sb.storage.from('documents').createSignedUrl(path, 300)) as { signedUrl: string };
     return signed.signedUrl;
+  }
+
+  async setDocumentOffline(doc: { id: string }, on: boolean) {
+    if (!on) return this.offline.drop(doc.id);
+    const path = await this.storagePath(doc.id);
+    if (!path) throw new Error('Fichier non disponible pour ce document.');
+    const blob = must(await this.sb.storage.from('documents').download(path)) as Blob;
+    await this.offline.keep(doc.id, new Blob([blob], { type: 'application/pdf' }));
   }
 
   async recordPayment(input: PaymentInput) {

@@ -1,8 +1,20 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { memoryBlobStore } from '../blobStore';
 import { createRepository } from '../index';
+import { OfflineFiles } from '../offlineFiles';
+import { SNAPSHOT_KEY } from '../snapshot';
+import { memoryStore } from '../storage';
+
+const readText = (b: Blob) =>
+  new Promise<string>((resolve) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result as string);
+    r.readAsText(b);
+  });
 import { createSeed } from '@/data/seed';
 import type { ParsedChargeCall } from '@/domain/import';
 import { planImport } from '@/domain/import/apply';
-import { emptyCockpit, mapAccount, mapCall, mapDocument, mapIncident, mapLine, mapLot, mapResolution, toImportPayload } from './supabaseRepository';
+import { emptyCockpit, SupabaseRepository, mapAccount, mapCall, mapDocument, mapIncident, mapLine, mapLot, mapResolution, toImportPayload } from './supabaseRepository';
 
 describe('Supabase row mappers', () => {
   it('maps numeric columns returned as strings by PostgREST', () => {
@@ -104,5 +116,63 @@ describe('createRepository', () => {
   });
   it('uses Supabase when configured', () => {
     expect(createRepository({ VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_ANON_KEY: 'k' } as ImportMetaEnv).mode).toBe('supabase');
+  });
+});
+
+describe('Supabase offline documents', () => {
+  const fakeClient = (opts: { network?: boolean } = {}) => {
+    const down = { data: null, error: { message: 'TypeError: Failed to fetch' } };
+    const up = opts.network !== false;
+    const signOut = vi.fn(async () => ({ error: null }));
+    const download = vi.fn(async (_path: string) => (up ? { data: new Blob(['%PDF-1.4 pv']), error: null } : down));
+    const row = async () => (up ? { data: { storage_path: 'copro/1_pv.pdf' }, error: null } : down);
+    const client = {
+      auth: { getSession: async () => ({ data: { session: { user: { id: 'u1' } } } }), signOut },
+      from: () => ({ select: () => ({ eq: () => ({ single: row, maybeSingle: row }) }) }),
+      storage: { from: () => ({ download, createSignedUrl: async () => ({ data: { signedUrl: 'https://signed/pv' }, error: null }) }) },
+    };
+    return { client: client as unknown as SupabaseClient, signOut, download };
+  };
+  const doc = { id: 'd1', name: 'PV', category: 'AG' as const, date: '2026-03-12', sizeBytes: 11 };
+
+  it('downloads a copy, opens it without network and wipes it at sign-out', async () => {
+    const kv = memoryStore();
+    const offline = new OfflineFiles(kv, memoryBlobStore(), 'k');
+    const online = fakeClient();
+    const repo = new SupabaseRepository(online.client, { kv, offline });
+    expect(await repo.getDocumentFile(doc)).toBe('https://signed/pv');
+
+    await repo.setDocumentOffline(doc, true);
+    expect(online.download).toHaveBeenCalledWith('copro/1_pv.pdf');
+    const cut = new SupabaseRepository(fakeClient({ network: false }).client, { kv, offline });
+    const file = await cut.getDocumentFile(doc);
+    expect(file).toBeInstanceOf(Blob);
+    expect(await readText(file as Blob)).toBe('%PDF-1.4 pv');
+    expect((file as Blob).type).toBe('application/pdf');
+
+    kv.set(SNAPSHOT_KEY, '{}');
+    await repo.signOut();
+    expect(online.signOut).toHaveBeenCalled();
+    expect(kv.get(SNAPSHOT_KEY)).toBeNull();
+    expect(offline.ids().size).toBe(0);
+  });
+
+  it('reports a failed download and keeps nothing', async () => {
+    const kv = memoryStore();
+    const offline = new OfflineFiles(kv, memoryBlobStore(), 'k');
+    const repo = new SupabaseRepository(fakeClient({ network: false }).client, { kv, offline });
+    await expect(repo.setDocumentOffline(doc, true)).rejects.toThrow('Failed to fetch');
+    expect(offline.ids().size).toBe(0);
+  });
+
+  it('opens the app on the copy kept on the device when offline', async () => {
+    const kv = memoryStore();
+    const seed = createSeed();
+    kv.set(SNAPSHOT_KEY, JSON.stringify({ uid: 'u1', at: '2026-11-25T18:00:00.000Z', cockpit: seed }));
+    const offline = new OfflineFiles(kv, memoryBlobStore(), 'k');
+    await offline.keep(seed.documents[0]!.id, new Blob(['x']));
+    const c = await new SupabaseRepository(fakeClient({ network: false }).client, { kv, offline }).getCockpit();
+    expect(c.offlineSince).toBe('2026-11-25T18:00:00.000Z');
+    expect(c.documents.filter((d) => d.offline).map((d) => d.id)).toEqual([seed.documents[0]!.id]);
   });
 });

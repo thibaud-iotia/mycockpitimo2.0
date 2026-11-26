@@ -4,7 +4,8 @@ import { analyse, thresholdsFor } from '@/domain/charges';
 import { applyImport, type LineArchive } from '@/domain/import/apply';
 import { recordPayment, type PaymentInput } from '@/domain/payment';
 import { addDocumentTo, applyAssembly, applyBudget, type AssemblyInput, type BudgetInput, type DocumentInput } from '@/domain/coproData';
-import { indexedDbBlobStore, type BlobStore } from './blobStore';
+import { indexedDbBlobStore, memoryBlobStore, type BlobStore } from './blobStore';
+import { OfflineFiles } from './offlineFiles';
 import type { ParsedChargeCall } from '@/domain/import';
 import { buildSchedule, fiscalYearOf } from '@/domain/schedule';
 import type { ChatMessage, Cockpit, Incident, NewIncident, NotificationPrefs, OnboardingInput, Rsvp, VoteChoice } from '@/domain/types';
@@ -43,6 +44,7 @@ export class DemoRepository implements Repository {
   private tickMs: number;
   private now: () => Date;
   private files: BlobStore;
+  private offline: OfflineFiles;
   private listeners = new Set<(s: Session | null) => void>();
 
   constructor(opts: DemoOptions = {}) {
@@ -50,6 +52,7 @@ export class DemoRepository implements Repository {
     this.tickMs = opts.tickMs ?? 220;
     this.now = opts.now ?? (() => new Date());
     this.files = opts.files ?? indexedDbBlobStore();
+    this.offline = new OfflineFiles(this.store, memoryBlobStore());
   }
 
   // ---------- persistence ----------
@@ -124,7 +127,8 @@ export class DemoRepository implements Repository {
 
   // ---------- data ----------
   async getCockpit(): Promise<Cockpit> {
-    return this.read();
+    const c = this.read();
+    return { ...c, documents: this.offline.mark(c.documents) };
   }
 
   async completeOnboarding(i: OnboardingInput) {
@@ -223,6 +227,7 @@ export class DemoRepository implements Repository {
 
   async deleteDocument(id: string) {
     await this.files.remove(id);
+    await this.offline.drop(id);
     this.mutate((c) => {
       c.documents = c.documents.filter((d) => d.id !== id);
     });
@@ -230,6 +235,12 @@ export class DemoRepository implements Repository {
 
   async getDocumentFile(doc: { id: string }) {
     return this.files.get(doc.id);
+  }
+
+  async setDocumentOffline(doc: { id: string }, on: boolean) {
+    // Files of the demo already live on the device: only the flag is kept.
+    if (on) await this.offline.keep(doc.id, null);
+    else await this.offline.drop(doc.id);
   }
 
   async recordPayment(input: PaymentInput) {

@@ -58,8 +58,13 @@ export interface Repository {
   saveAssembly(input: AssemblyInput | null): Promise<void>;
   addDocument(file: File, meta: DocumentInput): Promise<CoproDocument>;
   deleteDocument(id: string): Promise<void>;
-  /** The document's file (demo: Blob kept on the device; Supabase: short-lived signed URL), null when none. */
+  /**
+   * The document's file, null when none: the copy kept on the device when there is one (demo files, offline
+   * documents), else a short-lived signed URL (Supabase).
+   */
   getDocumentFile(doc: CoproDocument): Promise<Blob | string | null>;
+  /** Keep (download) or remove the document's copy on this device; reflected by `CoproDocument.offline`. */
+  setDocumentOffline(doc: CoproDocument, on: boolean): Promise<void>;
   setRsvp(assemblyId: string, rsvp: Rsvp): Promise<void>;
   setVote(resolutionId: string, choice: VoteChoice): Promise<void>;
   createIncident(input: NewIncident): Promise<void>;

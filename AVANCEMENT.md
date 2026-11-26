@@ -167,7 +167,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [ ] Notifications app fermée (push web, e-mail) : non retenu pour l'instant (décision 26/11) ; il faudrait clés VAPID + Edge Function planifiée
 - [ ] Benchmark (comparaison avec des immeubles similaires) : toujours alimenté par le seed seulement ; source de données à trouver
 - Pas d'invitations ni de rôles conseil syndical / syndic (décision 26/11 : copropriétaire seul)
-- [ ] Documents hors ligne avec Supabase : le bouton mémorise le choix mais ne met pas encore le fichier en cache (URL signée à télécharger dans Cache Storage). En démo, les fichiers sont déjà sur l'appareil (IndexedDB)
+- [x] Hors ligne avec Supabase : « Télécharger » garde une copie du PDF dans IndexedDB (`src/data/offlineFiles.ts`), ouverte sans réseau ; la dernière copie des données est servie quand le réseau manque (`src/data/snapshot.ts`, bandeau « Hors ligne », lecture seule) ; copies et données effacées à la déconnexion
 - [ ] Signature du binaire Windows (certificat de signature de code) et mises à jour automatiques
 - [ ] GitHub : créer le dépôt (fait par le propriétaire) et le dépôt privé de releases (+ `RELEASES_REPO`, `RELEASES_TOKEN`), activer Pages (« Source : GitHub Actions »), renseigner les variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (vides ⇒ site en mode démo) et ajouter l'URL Pages dans Supabase Auth (Site URL / Redirect URLs)
 - [ ] Générer les types Supabase (`npm run supabase:types`) une fois la stack lancée
