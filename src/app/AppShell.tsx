@@ -2,6 +2,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react
 import { firstName, initials } from '@/domain/format';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Button, Monogram, Wordmark, cx } from '@/ui/primitives';
+import { NotificationBell } from './NotificationBell';
 import { useCockpit, useCockpitData, useSession, useTheme } from './providers';
 import { useIsDesktop } from './useIsDesktop';
 
@@ -42,7 +43,7 @@ function ThemeButton() {
   return (
     <button type="button" className="theme-btn" onClick={toggle} aria-label={`Passer en thème ${label.toLowerCase()}`}>
       <Icon name={dark ? 'sun' : 'moon'} size={18} />
-      {label}
+      <span className="theme-btn__label">{label}</span>
     </button>
   );
 }
@@ -117,6 +118,7 @@ export function AppShell() {
               <h1 className="page-title">{title}</h1>
             </div>
             <div className="page-header__actions">
+              <NotificationBell />
               <ThemeButton />
               {!desktop && (
                 <button type="button" className="avatar avatar--btn" aria-label="Profil" onClick={() => navigate('/profil')}>

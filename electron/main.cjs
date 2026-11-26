@@ -5,6 +5,10 @@ const fs = require('node:fs/promises');
 
 const DEV_URL = process.env.ELECTRON_START_URL;
 
+// Windows shows notifications (HTML5 Notification from the renderer) only for an app with an AppUserModelID;
+// it must match build.appId in package.json (the NSIS installer registers it on the Start menu shortcut).
+if (process.platform === 'win32') app.setAppUserModelId('fr.mycockpitimo.app');
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280,

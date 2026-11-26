@@ -1,4 +1,5 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
+import { requestSystemPermission, systemPermission, type SystemPermission } from '@/app/notifications';
 import { useNavigate } from 'react-router-dom';
 import { downloadJson } from '@/app/actions';
 import { useCockpitData, useRepo, useRepoMutation, useToast } from '@/app/providers';
@@ -17,6 +18,7 @@ export function Profile() {
   const prefs = useRepoMutation((r, p: NotificationPrefs) => r.updatePrefs(p));
   const set = (k: 'reminders' | 'varianceAlerts' | 'agReminder') => (v: boolean) => prefs.mutate({ ...c.prefs, [k]: v });
   const threshold = c.prefs.alertThreshold ?? 1;
+  const [permission, setPermission] = useState<SystemPermission>(systemPermission);
 
   const exportData = async () => {
     downloadJson('mycockpitimo-mes-donnees.json', await repo.exportUserData());
@@ -71,6 +73,25 @@ export function Profile() {
         <Switch label="Rappels d'échéance" sub="J-7 et J-1 avant chaque appel" checked={c.prefs.reminders} onChange={set('reminders')} />
         <Switch label="Alertes d'écart anormal" sub={`Dès qu'un poste dépasse ${euros(threshold)}`} checked={c.prefs.varianceAlerts} onChange={set('varianceAlerts')} />
         <Switch label="Rappel assemblée générale" sub="Avec votre synthèse prête à exporter" checked={c.prefs.agReminder} onChange={set('agReminder')} />
+        <div className="switch-row" data-testid="system-notifications">
+          <div>
+            <div className="switch-row__label">Notifications de l'appareil</div>
+            <div className="switch-row__sub">
+              {permission === 'granted'
+                ? "Activées : les rappels s'affichent aussi hors de l'application quand elle est ouverte."
+                : permission === 'denied'
+                  ? 'Bloquées : autorisez-les dans les réglages du navigateur. Les rappels restent visibles dans la cloche.'
+                  : permission === 'unsupported'
+                    ? "Non disponibles sur cet appareil : les rappels restent visibles dans la cloche."
+                    : 'Recevez les rappels sous forme de notification.'}
+            </div>
+          </div>
+          {permission === 'default' && (
+            <Button size="sm" variant="secondary" onClick={async () => setPermission(await requestSystemPermission())}>
+              Activer
+            </Button>
+          )}
+        </div>
       </Card>
       <Card className="stack-14">
         <CardTitle>Seuil d'alerte</CardTitle>

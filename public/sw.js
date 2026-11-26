@@ -3,6 +3,20 @@
 const VERSION = 'mci-v1';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/apple-touch-icon.png'];
 
+// Notifications shown by the app through the service worker (platforms without `new Notification()`):
+// a click focuses the app, or opens it, on the screen the notification is about.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url ?? './', self.registration.scope).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+      const win = wins[0];
+      if (win) return win.navigate(url).then((w) => (w ?? win).focus());
+      return self.clients.openWindow(url);
+    }),
+  );
+});
+
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

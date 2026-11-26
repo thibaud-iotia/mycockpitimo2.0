@@ -150,6 +150,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [x] **Multi-lots** (appartement + parking…), analyse groupée par lot, assistant qui distingue les lots
 - [x] **Relevé de compte** importé : montant réellement dû, opérations, avance de trésorerie et fonds travaux mis à jour
 - [x] Explications automatiques des écarts (dont la troncature du syndic)
+- [x] **Notifications** (décision 26/11 : calculées sur l'appareil, app ouverte, pas de push / e-mail / processus résident) : cloche avec compteur et panneau (`src/domain/notifications.ts`, `src/app/notifications.ts`) — rappels J-7 et J-1, échéance en retard, écarts significatifs du dernier appel, AG à 14 jours (selon les préférences du Profil). Notification système (navigateur, PWA via le service worker, Windows via Electron avec AppUserModelID) une seule fois par rappel, après autorisation (bouton « Activer » dans le Profil). États « lu » / « déjà affiché » par appareil (localStorage). iPhone : pas de notification système hors push, la cloche suffit
 - [x] **Paiement (v1)** : cases à cocher dans l'échéancier (prochaine échéance par défaut) + « Payer » ; « Payer maintenant » (accueil) règle le montant dû. Les échéances passent « Payé », le montant dû baisse et une ligne « Paiement enregistré dans Mycockpitimo » est ajoutée au relevé (`recordPayment`, RPC `record_payment`). Aucun argent ne circule
 - [x] **Assistant LLM** (Claude Opus 5.5, Edge Function `assistant`, données anonymisées, quota, repli local)
 - [x] Seuil d'alerte réglable (préférence `alertThreshold`, colonne `notification_prefs.alert_threshold`)
@@ -162,7 +163,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [ ] Appels de travaux / régularisation de fin d'exercice (autres documents TIMCI) : à vérifier sur des exemples
 - [ ] Assistant : déployer la fonction (`npx supabase functions deploy assistant`, `npx supabase secrets set ANTHROPIC_API_KEY=…`) et l'essayer sur de vraies questions (non testé contre l'API réelle : tests avec client simulé) ; réponses en flux (streaming) si la latence gêne
 - [ ] Paiement réel (lien syndic, virement ou prestataire) : plus tard ; pour l'instant le bouton enregistre le paiement
-- [ ] Notifications (rappels J-7/J-1, alertes d'écart) : préférences stockées, envoi non implémenté (web push / e-mail / cron Supabase)
+- [ ] Notifications app fermée (push web, e-mail) : non retenu pour l'instant (décision 26/11) ; il faudrait clés VAPID + Edge Function planifiée
 - [ ] **Données « copro »** (santé, budget, benchmark, documents, AG) : alimentées par le seed seulement. Rôle unique = copropriétaire ⇒ c'est lui qui les saisit ou les importe (écrans de saisie à faire ; aujourd'hui vides pour un nouveau compte Supabase)
 - Pas d'invitations ni de rôles conseil syndical / syndic (décision 26/11 : copropriétaire seul)
 - [ ] Brancher les fichiers de documents (Storage `documents`) et le cache hors ligne réel (le code de cache existe, il manque les URLs signées)

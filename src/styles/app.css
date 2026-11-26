@@ -1130,3 +1130,73 @@ p {
   .review-total { align-items: flex-start; text-align: left; }
   .statement-table td:first-child { font-size: 13px; }
 }
+
+/* ---------------------------------------------------------------- notifications (bell + panel) */
+.notif { position: relative; }
+.icon-btn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-card);
+  color: var(--text-heading);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.icon-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
+.notif__badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font: 700 11px/18px var(--font-body);
+  text-align: center;
+}
+.notif__panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+/* Phones: icon-only theme button (room for the bell), panel across the screen under the header. */
+.shell--mobile .theme-btn { width: 40px; padding: 0; justify-content: center; }
+.shell--mobile .theme-btn__label { display: none; }
+.shell--mobile .notif__panel { position: fixed; left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + 76px); width: auto; }
+.notif__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.notif__item {
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-body);
+  cursor: pointer;
+  font: inherit;
+}
+.notif__item:hover, .notif__item:focus-visible { background: var(--surface-inset); outline: none; }
+.notif__item.is-unread .notif__title { font-weight: 700; }
+.notif__dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 999px; background: var(--gray-300); }
+.notif__item.is-unread .notif__dot--danger { background: var(--danger); }
+.notif__item.is-unread .notif__dot--warning { background: var(--warning); }
+.notif__item.is-unread .notif__dot--brand { background: var(--brand); }
+.notif__title { display: block; color: var(--text-heading); font-size: 14px; font-weight: 600; }
+.notif__body { display: block; font-size: 13px; color: var(--text-muted); margin-top: 2px; }
