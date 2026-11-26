@@ -4,6 +4,7 @@ import { AssistantQuotaError, type LlmRequest } from '@/domain/assistantLlm';
 import { analyse, thresholdsFor } from '@/domain/charges';
 import type { ParsedChargeCall } from '@/domain/import';
 import { planImport, type ImportPlan } from '@/domain/import/apply';
+import type { PaymentInput } from '@/domain/payment';
 import { buildSchedule, fiscalYearOf } from '@/domain/schedule';
 import type {
   AccountEntry,
@@ -379,6 +380,10 @@ export class SupabaseRepository implements Repository {
     must(
       await this.sb.from('notification_prefs').upsert({ user_id: await this.uid(), reminders: p.reminders, variance_alerts: p.varianceAlerts, ag_reminder: p.agReminder, alert_threshold: p.alertThreshold }),
     );
+  }
+
+  async recordPayment(input: PaymentInput) {
+    must(await this.sb.rpc('record_payment', { p_call_ids: input.callIds, p_amount: input.amount }));
   }
 
   async askAssistant(request: LlmRequest): Promise<AssistantReply> {

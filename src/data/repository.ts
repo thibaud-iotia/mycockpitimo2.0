@@ -1,6 +1,7 @@
 import type { AssistantReply } from '@/domain/assistant';
 import type { LlmRequest } from '@/domain/assistantLlm';
 import type { ParsedChargeCall } from '@/domain/import';
+import type { PaymentInput } from '@/domain/payment';
 import type {
   ChatMessage,
   Cockpit,
@@ -47,6 +48,8 @@ export interface Repository {
    * then merges lots, call, lines and account statement.
    */
   importChargeCall(file: File, parsed: ParsedChargeCall, onProgress: ProgressFn): Promise<ImportResult>;
+  /** Record a payment of the selected calls (first version: no bank connection, see domain/payment.ts). */
+  recordPayment(input: PaymentInput): Promise<void>;
   setRsvp(assemblyId: string, rsvp: Rsvp): Promise<void>;
   setVote(resolutionId: string, choice: VoteChoice): Promise<void>;
   createIncident(input: NewIncident): Promise<void>;

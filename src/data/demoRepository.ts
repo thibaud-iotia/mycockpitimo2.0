@@ -2,6 +2,7 @@ import type { AssistantReply } from '@/domain/assistant';
 import type { LlmRequest } from '@/domain/assistantLlm';
 import { analyse, thresholdsFor } from '@/domain/charges';
 import { applyImport, type LineArchive } from '@/domain/import/apply';
+import { recordPayment, type PaymentInput } from '@/domain/payment';
 import type { ParsedChargeCall } from '@/domain/import';
 import { buildSchedule, fiscalYearOf } from '@/domain/schedule';
 import type { ChatMessage, Cockpit, Incident, NewIncident, NotificationPrefs, OnboardingInput, Rsvp, VoteChoice } from '@/domain/types';
@@ -197,6 +198,10 @@ export class DemoRepository implements Repository {
     this.mutate((c) => {
       c.prefs = prefs;
     });
+  }
+
+  async recordPayment(input: PaymentInput) {
+    this.write(recordPayment(this.read(), input, this.now()));
   }
 
   async askAssistant(_request: LlmRequest): Promise<AssistantReply> {

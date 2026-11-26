@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useCockpitData, useToast } from '@/app/providers';
+import { useCockpitData, useRepoMutation, useToast } from '@/app/providers';
 import { paymentSummary } from '@/domain/charges';
+import { callsToSettle, type PaymentInput } from '@/domain/payment';
 import { dateLong, daysBetween, eur, pct, pctInt, signedEur } from '@/domain/format';
 import { Badge, Button, Card, CardTitle, ProgressBar, ProgressRing } from '@/ui/primitives';
 
@@ -16,6 +17,12 @@ export function Home() {
   const dueDate = c.account.balanceDue !== null ? c.account.balanceDueDate : (due?.dueDate ?? null);
   const days = dueDate ? daysBetween(new Date(), dueDate) : 0;
   const hasLines = d.analysis.lines.length > 0;
+  const payNow = useRepoMutation((r, input: PaymentInput) => r.recordPayment(input));
+  const settle = () =>
+    payNow.mutate(
+      { callIds: callsToSettle(c.calls, dueDate).map((x) => x.id), amount: owed },
+      { onSuccess: () => say(`Paiement de ${eur(owed)} enregistré`), onError: () => say("Le paiement n'a pas pu être enregistré") },
+    );
 
   return (
     <div className="grid-auto">
@@ -35,7 +42,11 @@ export function Home() {
           )}
         </div>
         <div className="row-10">
-          {owed > 0 && <Button onClick={() => say(`Paiement de ${eur(owed)} : redirection vers votre banque…`)}>Payer maintenant</Button>}
+          {owed > 0 && (
+            <Button disabled={payNow.isPending} onClick={settle}>
+              Payer maintenant
+            </Button>
+          )}
           <Button variant="secondary" onClick={() => navigate('/paiements')}>
             Échéancier
           </Button>

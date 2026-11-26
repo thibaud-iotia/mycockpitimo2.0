@@ -1,12 +1,34 @@
-import { useCockpitData, useToast } from '@/app/providers';
+import { useState } from 'react';
+import { useCockpitData, useRepoMutation, useToast } from '@/app/providers';
 import { paymentSummary } from '@/domain/charges';
-import { dateLong, dateShort, dayMonthShort, eur, pct } from '@/domain/format';
+import { dateLong, dateShort, dayMonthShort, eur, pct, round2 } from '@/domain/format';
+import type { PaymentInput } from '@/domain/payment';
 import { Button, Card, CardTitle, Chip, Stat } from '@/ui/primitives';
 
 export function Payments() {
   const { c, d } = useCockpitData();
   const say = useToast();
   const p = paymentSummary(c.calls);
+  // Calls to pay: the next one by default, then whatever the user ticks.
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const selected = c.calls.filter((x) => !x.paid && (picked ?? (p.nextDue ? [p.nextDue.id] : [])).includes(x.id));
+  const total = round2(selected.reduce((s, x) => s + x.amount, 0));
+  const toggle = (id: string) => setPicked((cur) => {
+    const base = cur ?? selected.map((x) => x.id);
+    return base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
+  });
+  const pay = useRepoMutation((r, input: PaymentInput) => r.recordPayment(input));
+  const submit = () =>
+    pay.mutate(
+      { callIds: selected.map((x) => x.id), amount: total },
+      {
+        onSuccess: () => {
+          setPicked(null);
+          say(`Paiement de ${eur(total)} enregistré`);
+        },
+        onError: () => say("Le paiement n'a pas pu être enregistré"),
+      },
+    );
   const year = d.fiscalYearLabel;
   const prev = d.previousFiscalYearLabel;
   const maxBar = Math.max(...c.calls.map((x) => x.amount), ...c.previousYearCalls, 1) * 1.04;
@@ -31,13 +53,24 @@ export function Payments() {
               <div className="row-12">
                 <b className="amount-sm">{eur(s.amount)}</b>
                 <Chip tone={s.paid ? 'success' : 'warning'}>{s.paid ? 'Payé' : 'À payer'}</Chip>
+                {!s.paid && (
+                  <input
+                    type="checkbox"
+                    className="pay-check"
+                    checked={selected.some((x) => x.id === s.id)}
+                    onChange={() => toggle(s.id)}
+                    aria-label={`Sélectionner ${s.label}`}
+                  />
+                )}
               </div>
             </div>
           ))}
         </div>
         {p.nextDue && (
-          <Button block onClick={() => say(`Paiement de ${eur(p.nextDue!.amount)} : redirection vers votre banque…`)}>
-            Payer {p.nextDue.label.split(' ')[0]} · {eur(p.nextDue.amount)}
+          <Button block disabled={selected.length === 0 || pay.isPending} onClick={submit}>
+            {selected.length === 0
+              ? 'Sélectionnez une échéance'
+              : `Payer ${selected.length === 1 ? selected[0]!.label.split(' ')[0] : `${selected.length} échéances`} · ${eur(total)}`}
           </Button>
         )}
       </Card>

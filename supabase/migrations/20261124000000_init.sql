@@ -550,3 +550,28 @@ end $$;
 
 revoke all on function public.import_charge_call from public;
 grant execute on function public.import_charge_call to authenticated;
+
+-- ================================================================ Payment RPC
+-- First version (no bank connection): marks the selected calls paid and credits the latest statement.
+-- Mirrors recordPayment() in src/domain/payment.ts.
+create or replace function public.record_payment(p_call_ids uuid[], p_amount numeric)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_acc owner_accounts%rowtype;
+  v_amount numeric := round(p_amount, 2);
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  if v_amount is null or v_amount <= 0 then raise exception 'invalid amount'; end if;
+  select * into v_acc from owner_accounts where owner_id = auth.uid() order by created_at limit 1;
+  if not found then raise exception 'no owner account'; end if;
+  update charge_calls set paid = true where account_id = v_acc.id and id = any (coalesce(p_call_ids, '{}'));
+  if v_acc.balance_due is not null then
+    update owner_accounts set balance_due = balance_due - v_amount where id = v_acc.id;
+    insert into account_entries (account_id, position, entry_date, label, debit, credit)
+    values (v_acc.id, coalesce((select max(position) from account_entries where account_id = v_acc.id), 0) + 1,
+            current_date, 'Paiement enregistré dans Mycockpitimo', 0, v_amount);
+  end if;
+end $$;
+
+revoke all on function public.record_payment from public;
+grant execute on function public.record_payment to authenticated;

@@ -97,6 +97,13 @@ test.describe('Analyse, import et assistant', () => {
     await expect(page.getByTestId('schedule-row')).toHaveCount(4);
     await expect(page.getByTestId('statement-row')).toHaveCount(11);
     await expect(page.getByTestId('schedule-row').last()).toContainText('À payer');
-    await expect(page.getByRole('button', { name: /Payer T4/ })).toBeVisible();
+    // Payment (first version): the selected call becomes paid and is credited on the statement.
+    await expect(page.getByRole('checkbox', { name: 'Sélectionner T4 2026' })).toBeChecked();
+    await page.getByRole('button', { name: /Payer T4/ }).click();
+    await expect(page.getByRole('status')).toContainText('Paiement de');
+    await expect(page.getByTestId('schedule-row').last()).toContainText('Payé');
+    await expect(page.getByTestId('statement-row')).toHaveCount(12);
+    await expect(page.getByTestId('statement-row').last()).toContainText('Paiement enregistré dans Mycockpitimo');
+    await expect(page.getByRole('button', { name: /Payer|Sélectionnez/ })).toHaveCount(0);
   });
 });

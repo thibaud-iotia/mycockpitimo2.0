@@ -60,7 +60,11 @@ test.describe('Navigation et mise en page', () => {
     expect(plain(await page.getByTestId('remaining').textContent())).toBe('354,57 €');
     await expect(page.getByTestId('alert-card')).toContainText('Ascenseur bât. A');
     await expect(page.getByText('Mon budget 2026')).toBeVisible();
+    // Payment (first version): records the amount due as paid.
     await page.getByRole('button', { name: 'Payer maintenant' }).click();
-    await expect(page.getByRole('status')).toContainText('redirection vers votre banque');
+    await expect(page.getByRole('status')).toContainText('Paiement de 354,57');
+    await expect(page.getByText('Solde en votre faveur')).toHaveCount(0);
+    await expect(page.getByTestId('remaining')).toHaveText(/^0,00\s€$/);
+    await expect(page.getByRole('button', { name: 'Payer maintenant' })).toHaveCount(0);
   });
 });

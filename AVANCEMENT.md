@@ -140,6 +140,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [x] **Multi-lots** (appartement + parking…), analyse groupée par lot, assistant qui distingue les lots
 - [x] **Relevé de compte** importé : montant réellement dû, opérations, avance de trésorerie et fonds travaux mis à jour
 - [x] Explications automatiques des écarts (dont la troncature du syndic)
+- [x] **Paiement (v1)** : cases à cocher dans l'échéancier (prochaine échéance par défaut) + « Payer » ; « Payer maintenant » (accueil) règle le montant dû. Les échéances passent « Payé », le montant dû baisse et une ligne « Paiement enregistré dans Mycockpitimo » est ajoutée au relevé (`recordPayment`, RPC `record_payment`). Aucun argent ne circule
 - [x] **Assistant LLM** (Claude Opus 5.5, Edge Function `assistant`, données anonymisées, quota, repli local)
 - [x] Seuil d'alerte réglable (préférence `alertThreshold`, colonne `notification_prefs.alert_threshold`)
 - [x] ESLint + CI GitHub Actions (pas encore exécutée : aucun dépôt distant configuré)
@@ -150,7 +151,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [ ] **Photos / scans** : repli serveur (Edge Function `parse-charge-call`, OCR ou LLM) renvoyant le même `ParsedChargeCall`
 - [ ] Appels de travaux / régularisation de fin d'exercice (autres documents TIMCI) : à vérifier sur des exemples
 - [ ] Assistant : déployer la fonction (`npx supabase functions deploy assistant`, `npx supabase secrets set ANTHROPIC_API_KEY=…`) et l'essayer sur de vraies questions (non testé contre l'API réelle : tests avec client simulé) ; réponses en flux (streaming) si la latence gêne
-- [ ] Paiement réel (« Payer maintenant » affiche un toast)
+- [ ] Paiement réel (lien syndic, virement ou prestataire) : plus tard ; pour l'instant le bouton enregistre le paiement
 - [ ] Notifications (rappels J-7/J-1, alertes d'écart) : préférences stockées, envoi non implémenté (web push / e-mail / cron Supabase)
 - [ ] Invitations pour rejoindre une copro existante (aujourd'hui chaque onboarding crée sa copro : choix de sécurité, cf. migration)
 - [ ] Données « copro » (santé, budget, benchmark, documents, AG) : alimentées par le seed ; prévoir qui les saisit (syndic ? conseil syndical ? import ?)
@@ -164,7 +165,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 2. ~~Assistant~~ : **décidé** — LLM (Claude) avec données anonymisées, moteur local en repli.
 3. ~~Seuils d'alerte~~ : **décidé** — règle gardée, seuil en € réglable (Profil).
 4. **Chiffres de la maquette** (+4,7 %, 3,1 %/an, score 78) : on garde les valeurs calculées ?
-5. **Paiement** : lien vers l'espace du syndic, virement, ou prestataire (Stripe, GoCardless) ?
+5. ~~Paiement~~ : **décidé** — bouton qui enregistre le paiement des échéances sélectionnées ; vrai paiement plus tard.
 6. ~~Multi-lots~~ : **fait** (une copro, plusieurs lots). Multi-copros (bailleur) : toujours ouvert.
 7. **Rôles** : copropriétaire seul, ou aussi conseil syndical / syndic qui alimentent les données copro ?
 8. **Hébergement** web (Vercel, Netlify, Supabase hosting…) et nom de domaine pour la PWA ?
