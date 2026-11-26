@@ -21,7 +21,7 @@ export function Copro() {
   const navigate = useNavigate();
   const fundRatio = worksFundRatio(c.account);
   const split = budgetSplit(c.budgetItems);
-  const since = c.annualTotals[0]?.year;
+  const since = c.annualTotals[0] ? d.yearLabel(c.annualTotals[0].year) : undefined;
 
   return (
     <div className="grid-auto">

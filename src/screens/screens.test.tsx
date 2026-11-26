@@ -143,6 +143,7 @@ describe('Onboarding validation', () => {
     totalShares: '1000',
     callFrequency: 'Trimestrielle' as const,
     callAmount: '300,50',
+    fiscalStartMonth: 1,
     reminders: true,
     varianceAlerts: true,
   };

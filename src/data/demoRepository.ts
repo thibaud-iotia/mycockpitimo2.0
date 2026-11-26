@@ -1,7 +1,7 @@
 import { analyse } from '@/domain/charges';
 import { applyImport, type LineArchive } from '@/domain/import/apply';
 import type { ParsedChargeCall } from '@/domain/import';
-import { buildSchedule } from '@/domain/schedule';
+import { buildSchedule, fiscalYearOf } from '@/domain/schedule';
 import type { ChatMessage, Cockpit, Incident, NewIncident, NotificationPrefs, OnboardingInput, Rsvp, VoteChoice } from '@/domain/types';
 import { AuthError, type ImportResult, type ProgressFn, type Repository, type Session } from './repository';
 import { createSeed } from './seed';
@@ -123,10 +123,10 @@ export class DemoRepository implements Repository {
     this.mutate((c) => {
       c.onboarded = true;
       // A new copro: its reference is learnt from the first imported call.
-      c.copro = { ...c.copro, reference: '', name: i.copro, address: i.address, syndic: i.syndic };
+      c.copro = { ...c.copro, reference: '', name: i.copro, address: i.address, syndic: i.syndic, fiscalStartMonth: i.fiscalStartMonth };
       c.lots = [{ id: newId('lot'), number: i.lot, kind: 'Appartement', description: '', shares: i.shares, totalShares: i.totalShares, surfaceM2: 0 }];
       c.account = { ...c.account, reference: '', callFrequency: i.callFrequency, callAmount: i.callAmount, balanceDue: null, balanceDueDate: null, statement: [] };
-      c.calls = buildSchedule(today.getFullYear(), i.callFrequency, i.callAmount, today);
+      c.calls = buildSchedule(fiscalYearOf(today.toISOString(), i.fiscalStartMonth), i.callFrequency, i.callAmount, today, i.fiscalStartMonth);
       c.previousYearCalls = [];
       c.currentCallId = (c.calls.find((x) => !x.paid) ?? c.calls[c.calls.length - 1]!).id;
       c.lines = [];

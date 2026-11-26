@@ -21,7 +21,7 @@ export function Trends() {
           <CardTitle>Vos charges annuelles</CardTitle>
           {t.first && t.last && t.first !== t.last && (
             <div className="body-xs" data-testid="trend-summary">
-              Depuis {t.first.year} : <b className="text-red">{pct(t.totalGrowth, true)}</b> · soit {pct(t.annualGrowth)} par an
+              Depuis {d.yearLabel(t.first.year)} : <b className="text-red">{pct(t.totalGrowth, true)}</b> · soit {pct(t.annualGrowth)} par an
             </div>
           )}
         </div>
@@ -37,7 +37,7 @@ export function Trends() {
                     </div>
                     <div className="years__bar" style={{ height: h, background: i === t.sorted.length - 1 ? 'var(--brand)' : 'var(--gray-300)' }} />
                   </div>
-                  <div className="years__label">{y.year}</div>
+                  <div className="years__label">{d.shortYearLabel(y.year)}</div>
                 </div>
               );
             })}
@@ -49,7 +49,7 @@ export function Trends() {
 
       <Card className="stack-14">
         <CardTitle>
-          Évolution par poste {(d.currentCall?.year ?? 0) - 1} → {d.currentCall?.year}
+          Évolution par poste {d.previousFiscalYearLabel} → {d.fiscalYearLabel}
         </CardTitle>
         {evo.map((e) => (
           <div key={e.name} className="row-between body-sm evo-row">

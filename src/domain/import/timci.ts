@@ -7,6 +7,7 @@
  * so it tolerates small layout shifts between syndics using the same software.
  */
 import { eur, round2 } from '../format';
+import { inferFiscalCalendar } from '../schedule';
 import { center, isNumberToken, parseAmount, parseFrDate, squash, toRows, type Row } from './layout';
 import {
   ImportFormatError,
@@ -51,6 +52,12 @@ const ACCENTS: Record<string, string> = {
   entree: 'entrée',
   energie: 'énergie',
   degats: 'dégâts',
+};
+
+/** "3ème provision" -> 3, "1ère provision" -> 1 (null when the label has no rank). */
+export const callRank = (label: string): number | null => {
+  const m = /^\s*(\d{1,2})\s*(?:ère|ere|er|ème|eme|e)\s/i.exec(label);
+  return m ? Number(m[1]) : null;
 };
 
 /** "CHARGES BAT A (CHEVREFEUILLE" -> "Charges bât. A (chèvrefeuille)" */
@@ -413,6 +420,12 @@ export const parseTimci = (pages: PdfPage[]): ParsedChargeCall => {
     callLabel: callLabel || 'Appel de fonds',
     periodStart,
     periodEnd,
+    fiscal: inferFiscalCalendar({
+      rank: callRank(callLabel),
+      periodStart,
+      periodEnd,
+      fiscalYearStartDate: statement?.entries.find((e) => /d[ée]but\s+d.?exercice/i.test(e.label))?.date ?? null,
+    }),
     lots,
     totals,
     advances,

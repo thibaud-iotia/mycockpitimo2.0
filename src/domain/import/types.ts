@@ -1,3 +1,5 @@
+import type { CallFrequency } from '../types';
+
 /** Positioned text extracted from a PDF page. Coordinates in PDF points, `y` measured from the TOP of the page. */
 export interface PdfTextItem {
   str: string;
@@ -75,6 +77,8 @@ export interface ParsedChargeCall {
   callLabel: string;
   periodStart: string | null; // ISO
   periodEnd: string | null; // ISO
+  /** Call frequency and first month of the fiscal year inferred from the document (null: unknown). */
+  fiscal: { frequency: CallFrequency | null; startMonth: number | null };
   lots: ParsedLot[];
   totals: { adf: number | null; alur: number | null; total: number | null };
   /** Balances printed in the header box (treasury advance, works fund). */

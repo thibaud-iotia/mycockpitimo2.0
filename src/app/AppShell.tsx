@@ -23,14 +23,14 @@ function useHeader() {
     '/': [`Bonjour ${firstName(c.profile.fullName)}`, [d.lotsLabel, call].filter(Boolean).join(' · ')],
     '/analyse': ['Analyse des charges', call ? `Appel ${call}` : 'Aucun appel'],
     '/importer': ['Importer', 'Appel de charges'],
-    '/paiements': ['Paiements', `Exercice ${d.currentCall?.year ?? new Date().getFullYear()}`],
+    '/paiements': ['Paiements', `Exercice ${d.fiscalYearLabel}`],
     '/copro': ['Ma copropriété', c.copro.name],
     '/profil': ['Profil', 'Compte'],
     '/copro/assistant': ['Assistant', 'Vos charges, expliquées'],
     '/copro/documents': ['Documents', 'Coffre-fort de la copro'],
     '/copro/ag': ['Assemblée générale', 'Préparez votre vote'],
     '/copro/signalements': ['Signalements', "Problèmes dans l'immeuble"],
-    '/copro/tendances': ['Tendances', `Charges depuis ${c.annualTotals[0]?.year ?? '—'}`],
+    '/copro/tendances': ['Tendances', `Charges depuis ${c.annualTotals[0] ? d.yearLabel(c.annualTotals[0].year) : '—'}`],
   };
   const [title, eyebrow] = map[path] ?? ['', ''];
   return { title, eyebrow, isSub: path.startsWith('/copro/') };

@@ -22,6 +22,8 @@ export interface Copropriete {
   name: string;
   address: string;
   syndic: string;
+  /** First month (1..12) of the fiscal year ("exercice"): 1 = calendar year, 10 = October → September. */
+  fiscalStartMonth: number;
   /** Share of charges left unpaid by co-owners (0..1). */
   unpaidRate: number;
   /** Share of the yearly budget already executed (0..1). */
@@ -194,7 +196,7 @@ export interface Cockpit {
   /** The user's lots in the copro (apartment, parking...). */
   lots: Lot[];
   account: OwnerAccount;
-  /** Calls of the current fiscal year (schedule). Lines below belong to `currentCallId`. */
+  /** Calls of the current fiscal year (schedule, see domain/schedule.ts). Lines below belong to `currentCallId`. */
   calls: ChargeCall[];
   /** Amounts of the previous fiscal year, same order as `calls`. */
   previousYearCalls: number[];
@@ -219,6 +221,8 @@ export interface OnboardingInput {
   totalShares: number;
   callFrequency: CallFrequency;
   callAmount: number;
+  /** First month of the fiscal year (1 = January). */
+  fiscalStartMonth: number;
   reminders: boolean;
   varianceAlerts: boolean;
 }

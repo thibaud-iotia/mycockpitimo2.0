@@ -21,6 +21,7 @@ export const createSeed = (): Cockpit => ({
     name: 'Résidence Les Chèvrefeuilles',
     address: '12 rue des Lilas, 69003 Lyon',
     syndic: 'Foncia Lyon',
+    fiscalStartMonth: 1,
     unpaidRate: 0.04,
     budgetExecutedRate: 0.92,
     benchmark: {

@@ -56,6 +56,7 @@ describe('Supabase row mappers', () => {
       callLabel: '4ème provision',
       periodStart: '2026-10-01',
       periodEnd: '2026-12-31',
+      fiscal: { frequency: 'Trimestrielle', startMonth: null },
       lots: [{ number: '0012', kind: 'Parking', description: '', total: 19.25, lines: [{ rawName: 'CHARGES GENERALES', name: 'Charges générales', posteTotal: 17500, sharesNum: 11, sharesDen: 10000, billed: 19.25, fund: 'adf' }] }],
       totals: { adf: 19.25, alur: 0, total: 19.25 },
       advances: { treasury: 320, worksFund: null },
@@ -65,6 +66,7 @@ describe('Supabase row mappers', () => {
     const payload = toImportPayload(parsed, planImport(createSeed(), parsed));
     expect(payload).toMatchObject({
       becomes_current: true,
+      fiscal: { frequency: 'Trimestrielle', start_month: 1, changed: false },
       call: { label: 'T4 2026', year: 2026, due_date: '2026-10-01', amount: 19.25, paid: null },
       lots: [{ number: '0012', shares: 11, total_shares: 10000, lines: [{ name: 'Charges générales', shares_num: 11, shares_den: 10000, poste_total: 17500, billed: 19.25 }] }],
       advances: { treasury: 320, works_fund: null },

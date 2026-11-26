@@ -7,7 +7,8 @@ export function Payments() {
   const { c, d } = useCockpitData();
   const say = useToast();
   const p = paymentSummary(c.calls);
-  const year = d.currentCall?.year ?? new Date().getFullYear();
+  const year = d.fiscalYearLabel;
+  const prev = d.previousFiscalYearLabel;
   const maxBar = Math.max(...c.calls.map((x) => x.amount), ...c.previousYearCalls, 1) * 1.04;
 
   return (
@@ -44,12 +45,12 @@ export function Payments() {
       <Card className="stack-14">
         <div className="row-between">
           <CardTitle>
-            {year} vs {year - 1}
+            {year} vs {prev}
           </CardTitle>
           <div className="legend">
             <span>
               <i style={{ background: 'var(--gray-300)' }} />
-              {year - 1}
+              {prev}
             </span>
             <span>
               <i style={{ background: 'var(--brand)' }} />
@@ -57,7 +58,7 @@ export function Payments() {
             </span>
           </div>
         </div>
-        <div className="bars" role="img" aria-label={`Appels ${year} comparés à ${year - 1}`}>
+        <div className="bars" role="img" aria-label={`Appels ${year} comparés à ${prev}`}>
           {c.calls.map((x, i) => (
             <div key={x.id} className="bars__col">
               <div className="bars__pair">

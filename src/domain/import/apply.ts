@@ -3,8 +3,10 @@
  * `import_charge_call` SQL function for Supabase).
  */
 import { round2 } from '../format';
-import { buildSchedule } from '../schedule';
+import { buildSchedule, fiscalYearOf, scheduleLabel } from '../schedule';
 import type { CallFrequency, ChargeCall, ChargeLine, Cockpit, Lot } from '../types';
+
+export { scheduleLabel };
 import type { ParsedChargeCall, ParsedLot } from './types';
 
 /** Lines of past calls, keyed by schedule label ("T2 2025"), so the N-1 comparison survives new imports. */
@@ -17,6 +19,11 @@ export interface ImportPlan {
   building: BuildingStatus;
   /** Schedule label of the call ("T2 2026"). */
   label: string;
+  /** Fiscal calendar used (the document's when it prints one, else the copro's). */
+  frequency: CallFrequency;
+  fiscalStartMonth: number;
+  /** The document reveals another frequency or fiscal year start: the schedule is rebuilt. */
+  calendarChanged: boolean;
   year: number;
   dueDate: string;
   amount: number;
@@ -28,15 +35,6 @@ export interface ImportPlan {
   newLots: string[];
   lineCount: number;
 }
-
-const PREFIX: Record<CallFrequency, [string, number]> = { Trimestrielle: ['T', 3], Semestrielle: ['S', 6], Mensuelle: ['M', 1] };
-
-/** "2026-04-01" + Trimestrielle -> "T2 2026" */
-export const scheduleLabel = (isoDate: string, frequency: CallFrequency) => {
-  const [p, months] = PREFIX[frequency];
-  const month = Number(isoDate.slice(5, 7));
-  return `${p}${Math.ceil(month / months)} ${isoDate.slice(0, 4)}`;
-};
 
 const previousYearLabel = (label: string) => label.replace(/(\d{4})$/, (y) => String(Number(y) - 1));
 
@@ -67,16 +65,24 @@ export const planImport = (c: Cockpit, p: ParsedChargeCall): ImportPlan => {
   const ref = p.building.reference;
   const building: BuildingStatus = !c.copro.reference ? 'new' : !ref || ref === c.copro.reference ? 'same' : 'other';
   const start = p.periodStart ?? p.statement?.dueDate ?? p.issueDate ?? new Date().toISOString().slice(0, 10);
-  const label = scheduleLabel(start, c.account.callFrequency);
+  const frequency = p.fiscal?.frequency ?? c.account.callFrequency;
+  const fiscalStartMonth = p.fiscal?.startMonth ?? c.copro.fiscalStartMonth ?? 1;
+  const calendarChanged = frequency !== c.account.callFrequency || fiscalStartMonth !== (c.copro.fiscalStartMonth ?? 1);
+  const label = scheduleLabel(start, frequency, fiscalStartMonth);
+  const year = fiscalYearOf(start, fiscalStartMonth);
   const dueDate = p.statement?.dueDate ?? p.periodStart ?? start;
   const replace = building !== 'same';
-  const match = replace && Number(label.slice(-4)) !== c.calls[0]?.year ? undefined : c.calls.find((x) => x.label === label || x.dueDate === dueDate);
+  const rebuild = replace || calendarChanged;
+  const match = rebuild && year !== c.calls[0]?.year ? undefined : c.calls.find((x) => x.label === label || x.dueDate === dueDate);
   const current = c.calls.find((x) => x.id === c.currentCallId);
   const becomesCurrent = replace || !current || c.lines.length === 0 || match?.id === current.id || dueDate >= current.dueDate;
   return {
     building,
     label,
-    year: Number(label.slice(-4)),
+    frequency,
+    fiscalStartMonth,
+    calendarChanged,
+    year,
     dueDate,
     amount: callAmount(p),
     matchId: match?.id ?? null,
@@ -99,6 +105,7 @@ export interface ApplyOptions {
 export const applyImport = (c: Cockpit, p: ParsedChargeCall, opts: ApplyOptions): { cockpit: Cockpit; archive: LineArchive; callId: string } => {
   const plan = planImport(c, p);
   const replace = plan.building !== 'same';
+  const rebuild = replace || plan.calendarChanged;
   // Another building's history is meaningless here.
   const archive: LineArchive = replace ? {} : { ...(opts.archive ?? {}) };
   const next: Cockpit = structuredClone(c);
@@ -136,11 +143,18 @@ export const applyImport = (c: Cockpit, p: ParsedChargeCall, opts: ApplyOptions)
   }
   next.lots = lots;
 
+  // --- fiscal calendar (learnt from the document)
+  next.copro.fiscalStartMonth = plan.fiscalStartMonth;
+  next.account.callFrequency = plan.frequency;
+
   // --- schedule: rebuilt for a new copro, rolled over to a new fiscal year when the call is more recent than the whole schedule
   const scheduleYear = next.calls[0]?.year;
-  const newSchedule = () => buildSchedule(plan.year, next.account.callFrequency, plan.amount, opts.now).map((x) => ({ ...x, id: opts.newId('call') }));
-  if (replace) {
+  const newSchedule = () =>
+    buildSchedule(plan.year, plan.frequency, plan.amount, opts.now, plan.fiscalStartMonth).map((x) => ({ ...x, id: opts.newId('call') }));
+  if (rebuild) {
     next.calls = newSchedule();
+    // Amounts laid out on another calendar cannot be compared call by call.
+    if (plan.calendarChanged) next.previousYearCalls = [];
     if (plan.building === 'other') {
       next.previousYearCalls = [];
       next.annualTotals = [];

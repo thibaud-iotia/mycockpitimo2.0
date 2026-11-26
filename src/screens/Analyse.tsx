@@ -100,7 +100,7 @@ export function Analyse() {
         </div>
         <div className="row-8">
           <Pill active={showN1} tone="brand" onClick={() => setShowN1((v) => !v)}>
-            Comparer à {(d.currentCall?.year ?? new Date().getFullYear()) - 1}
+            Comparer à {d.previousFiscalYearLabel}
           </Pill>
           <Button variant="secondary" size="sm" onClick={onExport}>
             Export AG (PDF)

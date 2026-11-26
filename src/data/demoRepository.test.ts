@@ -13,6 +13,7 @@ const parsedT4: ParsedChargeCall = {
   callLabel: '4ème provision',
   periodStart: '2026-10-01',
   periodEnd: '2026-12-31',
+  fiscal: { frequency: 'Trimestrielle', startMonth: 1 },
   lots: [
     { number: '0101', kind: 'Appartement', description: '', total: 199.5, lines: [{ rawName: 'CHARGES GENERALES', name: 'Charges générales', posteTotal: 17500, sharesNum: 114, sharesDen: 10000, billed: 199.5, fund: 'adf' }] },
     { number: '0012', kind: 'Parking', description: '', total: 5.59, lines: [{ rawName: 'ASCENSEUR BAT A', name: 'Ascenseur bât. A', posteTotal: 510, sharesNum: 9, sharesDen: 1000, billed: 5.59, fund: 'adf' }] },
@@ -71,6 +72,7 @@ describe('DemoRepository', () => {
       callAmount: 600,
       reminders: false,
       varianceAlerts: true,
+      fiscalStartMonth: 1,
     });
     c = await repo.getCockpit();
     expect(c.onboarded).toBe(true);

@@ -35,6 +35,9 @@ create table public.coproprietes (
   name text not null,
   address text not null default '',
   syndic text not null default '',
+  -- First month of the fiscal year ("exercice"): 1 = calendar year, 10 = October -> September.
+  -- Fiscal years are identified by the calendar year in which they END (see src/domain/schedule.ts).
+  fiscal_start_month smallint not null default 1 check (fiscal_start_month between 1 and 12),
   unpaid_rate numeric(5,4) not null default 0 check (unpaid_rate between 0 and 1),
   budget_executed_rate numeric(5,4) not null default 0 check (budget_executed_rate between 0 and 1),
   benchmark_description text not null default '',
@@ -324,7 +327,8 @@ create or replace function public.complete_onboarding(
   p_copro text, p_address text, p_syndic text,
   p_lot text, p_shares integer, p_total_shares integer,
   p_frequency text, p_amount numeric,
-  p_reminders boolean, p_variance_alerts boolean
+  p_reminders boolean, p_variance_alerts boolean,
+  p_fiscal_start_month integer default 1
 ) returns uuid language plpgsql security definer set search_path = public as $$
 declare
   v_uid uuid := auth.uid();
@@ -332,15 +336,22 @@ declare
   v_account uuid;
   v_n integer := case p_frequency when 'Mensuelle' then 12 when 'Semestrielle' then 2 else 4 end;
   v_prefix text := case p_frequency when 'Mensuelle' then 'M' when 'Semestrielle' then 'S' else 'T' end;
-  v_year integer := extract(year from now())::integer;
+  v_start integer := coalesce(p_fiscal_start_month, 1);
+  -- Current fiscal year (named after its end year) and its first day.
+  v_year integer := extract(year from current_date)::integer
+                    + case when v_start > 1 and extract(month from current_date) >= v_start then 1 else 0 end;
+  v_first date;
   v_due date;
   i integer;
 begin
   if v_uid is null then raise exception 'not authenticated'; end if;
+  if v_start not between 1 and 12 then raise exception 'invalid fiscal start month'; end if;
+  v_first := make_date(case when v_start = 1 then v_year else v_year - 1 end, v_start, 1);
 
   -- Always a new copro: joining an existing one must go through an invitation flow (not implemented yet),
   -- otherwise anyone knowing a name + address would gain read access to its documents, AG and incidents.
-  insert into coproprietes (name, address, syndic, created_by) values (p_copro, p_address, p_syndic, v_uid) returning id into v_copro;
+  insert into coproprietes (name, address, syndic, fiscal_start_month, created_by)
+  values (p_copro, p_address, p_syndic, v_start, v_uid) returning id into v_copro;
 
   insert into owner_accounts (copro_id, owner_id, call_frequency, call_amount)
   values (v_copro, v_uid, p_frequency, p_amount) returning id into v_account;
@@ -349,7 +360,7 @@ begin
   values (v_copro, v_uid, p_lot, p_shares, p_total_shares);
 
   for i in 0 .. v_n - 1 loop
-    v_due := make_date(v_year, 1 + i * (12 / v_n), 1);
+    v_due := (v_first + make_interval(months => i * (12 / v_n)))::date;
     insert into charge_calls (account_id, label, year, due_date, amount, paid)
     values (v_account, v_prefix || (i + 1) || ' ' || v_year, v_year, v_due, p_amount, v_due < current_date);
   end loop;
@@ -369,6 +380,7 @@ grant execute on function public.complete_onboarding to authenticated;
 -- ================================================================ Import RPC
 -- Saves a charge call read on the device (see src/domain/import). Payload built by toImportPayload():
 -- { building:{reference,name,address}, syndic, owner_reference, becomes_current,
+--   fiscal:{frequency,start_month,changed}, schedule:[{label,year,due_date,amount,paid}] (empty unless becomes_current),
 --   call:{label,year,due_date,amount,period_start,period_end,paid},
 --   lots:[{number,kind,description,shares,total_shares,lines:[{name,fund,shares_num,shares_den,poste_total,billed}]}],
 --   advances:{treasury,works_fund}, statement:{amount_due,due_date,entries:[{date,label,debit,credit}]}|null }
@@ -438,6 +450,23 @@ begin
   if v_first then
     delete from lots where owner_id = v_uid and copro_id = v_acc.copro_id and not (id = any (v_lot_ids));
   end if;
+
+  -- Fiscal calendar learnt from the document. When it differs from the one in place (typically the
+  -- calendar-year schedule created at onboarding), the calls not imported yet are dropped and rebuilt.
+  if jsonb_typeof(p_payload -> 'fiscal') = 'object' then
+    update coproprietes set fiscal_start_month = coalesce((p_payload #>> '{fiscal,start_month}')::smallint, fiscal_start_month)
+     where id = v_acc.copro_id and created_by = v_uid;
+    update owner_accounts set call_frequency = coalesce(p_payload #>> '{fiscal,frequency}', call_frequency) where id = v_acc.id;
+    if coalesce((p_payload #>> '{fiscal,changed}')::boolean, false) then
+      delete from charge_calls where account_id = v_acc.id and not imported;
+    end if;
+  end if;
+  -- Schedule of the call's fiscal year (built on the device): adds the missing calls, e.g. a new fiscal year.
+  insert into charge_calls (account_id, label, year, due_date, amount, paid)
+  select v_acc.id, s ->> 'label', (s ->> 'year')::integer, (s ->> 'due_date')::date, (s ->> 'amount')::numeric,
+         coalesce((s ->> 'paid')::boolean, false)
+    from jsonb_array_elements(coalesce(p_payload -> 'schedule', '[]')) s
+   where not exists (select 1 from charge_calls x where x.account_id = v_acc.id and x.label = s ->> 'label');
 
   -- Call: matched by schedule label or due date.
   select id into v_call_id from charge_calls

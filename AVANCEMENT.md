@@ -1,6 +1,6 @@
 # Mycockpitimo 2.0 — choix techniques et avancement
 
-> Dernière mise à jour : 25/11/2026 (lecture des appels de fonds, multi-lots, relevé de compte)
+> Dernière mise à jour : 26/11/2026 (exercice décalé, CI, ESLint, assistant LLM)
 > Source des maquettes : projet Claude Design « Mycockpitimo » (`Mycockpitimo.dc.html` + design system Certflix). Une copie décodée est dans `design/` pour référence.
 
 ## 1. Objectif
@@ -36,6 +36,7 @@ Mettre en œuvre les maquettes Mycockpitimo (vérification des charges de coprop
 - Un copropriétaire a **un compte** chez le syndic (référence, échéancier, fonds travaux, relevé) et **plusieurs lots** (appartement, parking…). Chaque poste a **sa propre clé** (114/10000, 3/218, 61/1000…) et appartient à un lot.
 - Fonds travaux ALUR séparé du budget (ADF) ; « Reste à payer » = **montant à payer du dernier relevé** quand il existe (il inclut soldes antérieurs, régularisations, appels travaux), sinon somme des appels non payés.
 - Le syndic TIMCI **tronque** au centime (ex. 175 × 1/15 = 11,666 facturé 11,66) : détecté et expliqué, classé « exact ».
+- **Exercice comptable** : mois de début par copro (`fiscalStartMonth`, 1 = année civile). Un exercice porte le nom de l'année où il **se termine** (oct. 2025 → sept. 2026 = exercice 2026, affiché « 2025/2026 ») ; les échéances sont numérotées dans l'exercice (avril–juin 2026 = « T3 2026 », la « 3ème provision » du syndic). Fréquence et début d'exercice sont **déduits du document** (date « Solde début d'exercice » du relevé, sinon rang de la provision + période) ; s'ils diffèrent de ceux en place (typiquement après l'onboarding), l'échéancier est reconstruit. Onboarding : sélecteur « Début de l'exercice comptable ».
 - Import : l'appel est rattaché à l'échéance (T1…T4) de sa période ; s'il est le plus récent il devient l'appel analysé, sinon il part dans l'historique ; comparaison N-1 = même échéance l'année précédente. Premier import après onboarding : la référence d'immeuble et les lots du document remplacent ceux saisis. Appel d'un autre immeuble : refusé (Supabase), remplace les données (démo).
 
 - **Attendu** d'un poste = `total du poste pour l'immeuble × tantièmes du lot / total des tantièmes`, arrondi au centime.
@@ -135,12 +136,12 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [x] **Multi-lots** (appartement + parking…), analyse groupée par lot, assistant qui distingue les lots
 - [x] **Relevé de compte** importé : montant réellement dû, opérations, avance de trésorerie et fonds travaux mis à jour
 - [x] Explications automatiques des écarts (dont la troncature du syndic)
+- [x] **Exercice décalé** (ex. octobre → septembre) : détecté à l'import, échéancier, libellés « 2025/2026 », RPC Supabase (`fiscal`, `schedule` dans la charge utile ; bascule d'exercice côté serveur)
 
 ### Reste à faire / pistes
 - [ ] **Autres formats de syndic** (Foncia, Nexity, Citya… : autres logiciels) : ajouter un parseur par format dans `src/domain/import/index.ts` ; il faut des PDF exemples
 - [ ] **Photos / scans** : repli serveur (Edge Function `parse-charge-call`, OCR ou LLM) renvoyant le même `ParsedChargeCall`
 - [ ] Appels de travaux / régularisation de fin d'exercice (autres documents TIMCI) : à vérifier sur des exemples
-- [ ] Exercice décalé (ici octobre → septembre) : l'échéancier est aujourd'hui calé sur l'année civile
 - [ ] **Assistant** : moteur local à règles (explique un poste, rédige le courrier, fonds travaux). Branchement LLM prévu via la même interface `AssistantEngine` (Edge Function côté serveur, clé jamais exposée au client)
 - [ ] Paiement réel (« Payer maintenant » affiche un toast)
 - [ ] Notifications (rappels J-7/J-1, alertes d'écart) : préférences stockées, envoi non implémenté (web push / e-mail / cron Supabase)

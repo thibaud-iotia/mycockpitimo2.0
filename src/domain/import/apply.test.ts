@@ -133,3 +133,46 @@ describe('importing a call from another building', () => {
     ]);
   });
 });
+
+describe('fiscal year not aligned on the calendar year', () => {
+  /** The syndic's "3ème provision" of an October → September fiscal year. */
+  const shifted = () =>
+    variant({
+      callLabel: '3ème provision',
+      periodStart: '2026-04-01',
+      periodEnd: '2026-06-30',
+      fiscal: { frequency: 'Trimestrielle', startMonth: 10 },
+      statement: { ...fixture.statement!, dueDate: '2026-04-01', amountDue: 397.78 },
+    });
+
+  it('learns the fiscal calendar on the first import and rebuilds the schedule', () => {
+    const fresh = createSeed();
+    fresh.copro.reference = '';
+    const plan = planImport(fresh, shifted());
+    expect(plan).toMatchObject({ label: 'T3 2026', year: 2026, fiscalStartMonth: 10, calendarChanged: true });
+    const { cockpit: c } = applyImport(fresh, shifted(), opts());
+    expect(c.copro.fiscalStartMonth).toBe(10);
+    expect(c.calls.map((x) => [x.label, x.dueDate])).toEqual([
+      ['T1 2026', '2025-10-01'],
+      ['T2 2026', '2026-01-01'],
+      ['T3 2026', '2026-04-01'],
+      ['T4 2026', '2026-07-01'],
+    ]);
+    expect(c.calls.find((x) => x.id === c.currentCallId)).toMatchObject({ label: 'T3 2026', imported: true });
+    expect(c.previousYearCalls).toEqual([]);
+  });
+
+  it('keeps the calendar when a later document does not print it', () => {
+    const { cockpit: first } = applyImport({ ...createSeed(), copro: { ...createSeed().copro, reference: '' } }, shifted(), opts());
+    const next = variant({ callLabel: 'Appel', periodStart: '2026-07-01', periodEnd: '2026-09-30', fiscal: { frequency: null, startMonth: null }, statement: null });
+    const plan = planImport(first, next);
+    expect(plan).toMatchObject({ label: 'T4 2026', calendarChanged: false, fiscalStartMonth: 10 });
+    // October starts fiscal year 2027: the schedule rolls over.
+    const oct = variant({ callLabel: '1ère provision', periodStart: '2026-10-01', periodEnd: '2026-12-31', fiscal: { frequency: 'Trimestrielle', startMonth: 10 }, statement: null });
+    const { cockpit: c } = applyImport(first, oct, opts());
+    expect(c.calls.map((x) => x.label)).toEqual(['T1 2027', 'T2 2027', 'T3 2027', 'T4 2027']);
+    expect(c.calls[0]!.dueDate).toBe('2026-10-01');
+    expect(c.previousYearCalls).toHaveLength(4);
+    expect(c.annualTotals.at(-1)!.year).toBe(2026);
+  });
+});

@@ -6,7 +6,7 @@ import { analyse } from '../charges';
 import { parseAmount, parseFrDate, toRows } from './layout';
 import { extractPdfPages, type PdfJsLike } from './pdf';
 import { parsePages, readChargeCall } from './index';
-import { parseLotDescriptor, prettyLabel } from './timci';
+import { callRank, parseLotDescriptor, prettyLabel } from './timci';
 import { ImportFormatError, type PdfPage } from './types';
 
 const FIXTURE = 'e2e/fixtures/appel-timci-demo.pdf';
@@ -39,6 +39,10 @@ describe('labels', () => {
     expect(parseLotDescriptor('APPARTEMENT Bat:A Eta:2 Por:11')).toEqual({ kind: 'Appartement', description: 'Bât. A · 2e étage · porte 11' });
     expect(parseLotDescriptor('PARKING Bat:A Eta:SSL Por:A11')).toEqual({ kind: 'Parking', description: 'Bât. A · sous-sol · place A11' });
   });
+
+  it('reads the rank of a call', () => {
+    expect(['1ère provision', '3ème provision', '2e provision', '4EME PROVISION', 'Appel de fonds', '10 PROV'].map(callRank)).toEqual([1, 3, 2, 4, null, null]);
+  });
 });
 
 describe('TIMCI appel de fonds (fixture)', () => {
@@ -50,6 +54,8 @@ describe('TIMCI appel de fonds (fixture)', () => {
     expect(p.issueDate).toBe('2026-11-15');
     expect(p.callLabel).toBe('4ème provision');
     expect([p.periodStart, p.periodEnd]).toEqual(['2026-10-01', '2026-12-31']);
+    // 4th quarterly call starting in October: calendar fiscal year.
+    expect(p.fiscal).toEqual({ frequency: 'Trimestrielle', startMonth: 1 });
     expect(p.advances).toEqual({ treasury: 320, worksFund: 1240 });
     expect(p.lots.map((l) => [l.number, l.kind, l.description, l.lines.length, l.total])).toEqual([
       ['0101', 'Appartement', 'Bât. A · 1er étage · porte 101', 5, 304.87],

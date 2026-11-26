@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCockpit, useRepo, useRepoMutation, useToast } from '@/app/providers';
-import { firstName, parseFrNumber } from '@/domain/format';
+import { MONTHS_LONG, firstName, parseFrNumber } from '@/domain/format';
 import type { CallFrequency, OnboardingInput } from '@/domain/types';
 import { Button, Pill, Switch, Wordmark, cx } from '@/ui/primitives';
 
@@ -14,6 +14,7 @@ interface Form {
   totalShares: string;
   callFrequency: CallFrequency;
   callAmount: string;
+  fiscalStartMonth: number;
   reminders: boolean;
   varianceAlerts: boolean;
 }
@@ -27,6 +28,7 @@ const DEMO_FORM: Form = {
   totalShares: '2422',
   callFrequency: 'Trimestrielle',
   callAmount: '346,62',
+  fiscalStartMonth: 1,
   reminders: true,
   varianceAlerts: true,
 };
@@ -102,6 +104,7 @@ const toInput = (f: Form): OnboardingInput => ({
   totalShares: parseFrNumber(f.totalShares),
   callFrequency: f.callFrequency,
   callAmount: parseFrNumber(f.callAmount),
+  fiscalStartMonth: f.fiscalStartMonth,
   reminders: f.reminders,
   varianceAlerts: f.varianceAlerts,
 });
@@ -199,6 +202,17 @@ export function Onboarding() {
                   </Pill>
                 ))}
               </div>
+              <label className="field">
+                Début de l'exercice comptable
+                <select className="input" value={form.fiscalStartMonth} onChange={(e) => set('fiscalStartMonth', Number(e.target.value))}>
+                  {MONTHS_LONG.map((m, i) => (
+                    <option key={m} value={i + 1}>
+                      {m.charAt(0).toUpperCase() + m.slice(1)}
+                    </option>
+                  ))}
+                </select>
+                <span className="field__hint">Souvent janvier ou octobre. Corrigé automatiquement au premier import d'appel de fonds.</span>
+              </label>
             </div>
           )}
           {step === 3 && (

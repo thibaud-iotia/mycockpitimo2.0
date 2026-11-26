@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { analyse } from '@/domain/charges';
 import type { ParsedChargeCall } from '@/domain/import';
 import { planImport, type ImportPlan } from '@/domain/import/apply';
+import { buildSchedule, fiscalYearOf } from '@/domain/schedule';
 import type {
   AccountEntry,
   Assembly,
@@ -63,11 +64,21 @@ export const mapAccount = (r: Row, entries: Row[]): OwnerAccount => ({
 });
 
 /** Body of the `import_charge_call` RPC (see the migration). */
-export const toImportPayload = (p: ParsedChargeCall, plan: ImportPlan) => ({
+export const toImportPayload = (p: ParsedChargeCall, plan: ImportPlan, now = new Date()) => ({
   building: p.building,
   syndic: p.syndic.name,
   owner_reference: p.owner.reference,
   becomes_current: plan.becomesCurrent,
+  fiscal: { frequency: plan.frequency, start_month: plan.fiscalStartMonth, changed: plan.calendarChanged },
+  schedule: plan.becomesCurrent
+    ? buildSchedule(plan.year, plan.frequency, plan.amount, now, plan.fiscalStartMonth).map((x) => ({
+        label: x.label,
+        year: x.year,
+        due_date: x.dueDate,
+        amount: x.amount,
+        paid: x.paid,
+      }))
+    : [],
   call: {
     label: plan.label,
     year: plan.year,
@@ -208,7 +219,8 @@ export class SupabaseRepository implements Repository {
     if (!account || !profile.onboarded) return emptyCockpit(base.profile, prefs);
 
     const c = account.copro as Row;
-    const year = new Date().getFullYear();
+    const fiscalStartMonth = Number(c.fiscal_start_month) || 1;
+    const year = fiscalYearOf(new Date().toISOString(), fiscalStartMonth);
     const [lots, entries, calls, totals, budget, docs, assemblyRows, incidents, imports, chat] = await Promise.all([
       this.sb.from('lots').select('*').eq('owner_id', uid).eq('copro_id', c.id).order('number'),
       this.sb.from('account_entries').select('*').eq('account_id', account.id).order('position'),
@@ -259,6 +271,7 @@ export class SupabaseRepository implements Repository {
         name: c.name,
         address: c.address,
         syndic: c.syndic,
+        fiscalStartMonth,
         unpaidRate: num(c.unpaid_rate),
         budgetExecutedRate: num(c.budget_executed_rate),
         benchmark: { description: c.benchmark_description, medianPerM2: num(c.benchmark_median_m2), minPerM2: num(c.benchmark_min_m2), maxPerM2: num(c.benchmark_max_m2) },
@@ -292,6 +305,7 @@ export class SupabaseRepository implements Repository {
         p_amount: i.callAmount,
         p_reminders: i.reminders,
         p_variance_alerts: i.varianceAlerts,
+        p_fiscal_start_month: i.fiscalStartMonth,
       }),
     );
   }
@@ -378,7 +392,7 @@ export class SupabaseRepository implements Repository {
 export const emptyCockpit = (profile: Cockpit['profile'], prefs: NotificationPrefs): Cockpit => ({
   onboarded: false,
   profile,
-  copro: { id: '', reference: '', name: '', address: '', syndic: '', unpaidRate: 0, budgetExecutedRate: 0, benchmark: { description: '', medianPerM2: 0, minPerM2: 0, maxPerM2: 0 } },
+  copro: { id: '', reference: '', name: '', address: '', syndic: '', fiscalStartMonth: 1, unpaidRate: 0, budgetExecutedRate: 0, benchmark: { description: '', medianPerM2: 0, minPerM2: 0, maxPerM2: 0 } },
   lots: [],
   account: {
     reference: '',

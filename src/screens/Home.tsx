@@ -63,7 +63,7 @@ export function Home() {
       )}
 
       <Card className="stack-14">
-        <CardTitle>Mon budget {d.currentCall?.year ?? ''}</CardTitle>
+        <CardTitle>Mon budget {d.fiscalYearLabel}</CardTitle>
         <ProgressBar value={pay.progress * 100} tone="accent" label="Part du budget payée" />
         <div className="row-between body-sm">
           <span>
@@ -73,7 +73,7 @@ export function Home() {
         </div>
         {c.previousYearCalls.length > 0 && (
           <div className="muted-sm">
-            Par rapport à {(d.currentCall?.year ?? 0) - 1} : <b className={d.yoy > 0 ? 'text-red' : 'text-green'}>{pct(d.yoy, true)}</b>
+            Par rapport à {d.previousFiscalYearLabel} : <b className={d.yoy > 0 ? 'text-red' : 'text-green'}>{pct(d.yoy, true)}</b>
           </div>
         )}
       </Card>

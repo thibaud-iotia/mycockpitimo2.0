@@ -19,6 +19,8 @@ describe.skipIf(files.length === 0)('real syndic calls (docs/*.pdf, local only)'
     const p = parsePages(pages);
     expect(p.lots.length).toBeGreaterThan(0);
     expect(p.checks.filter((c) => !c.ok)).toEqual([]);
+    expect(p.fiscal.frequency).not.toBeNull();
+    expect(p.fiscal.startMonth).not.toBeNull();
     const lines = p.lots.flatMap((l, li) => l.lines.map((x, i) => ({ id: `${li}${i}`, lotId: '', previousBilled: 0, explanation: '', ...x })));
     // Syndic rounding (truncation to the cent) must never be reported as a significant gap.
     expect(analyse(lines).alerts).toEqual([]);

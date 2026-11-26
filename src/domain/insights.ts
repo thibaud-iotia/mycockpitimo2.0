@@ -1,5 +1,6 @@
 import { analyse, cagr, growth, type AnalysedLine } from './charges';
 import { round2 } from './format';
+import { fiscalYearLabel, fiscalYearOf } from './schedule';
 import type { AnnualTotal, BudgetItem, Cockpit, Copropriete, Lot, OwnerAccount, ResolutionImpact } from './types';
 
 /** Share of the building owned through all the user's lots (tantièmes généraux). */
@@ -110,12 +111,22 @@ export const deriveCockpit = (c: Cockpit) => {
   const annualCharges = round2(c.calls.reduce((s, x) => s + x.amount, 0));
   const previousAnnual = round2(c.previousYearCalls.reduce((s, x) => s + x, 0));
   const currentCall = c.calls.find((x) => x.id === c.currentCallId) ?? c.calls[c.calls.length - 1] ?? null;
+  const start = c.copro.fiscalStartMonth ?? 1;
+  const fiscalYear = currentCall?.year ?? fiscalYearOf(new Date().toISOString(), start);
   return {
     analysis,
     annualCharges,
     previousAnnual,
     yoy: growth(previousAnnual, annualCharges),
     currentCall,
+    /** Fiscal year shown (named after its end year) and its label: "2026" or "2025/2026". */
+    fiscalYear,
+    fiscalYearLabel: fiscalYearLabel(fiscalYear, start),
+    previousFiscalYearLabel: fiscalYearLabel(fiscalYear - 1, start),
+    /** Label of any fiscal year of this copro. */
+    yearLabel: (year: number) => fiscalYearLabel(year, start),
+    /** Compact label for charts: "2026" or "25/26". */
+    shortYearLabel: (year: number) => (start === 1 ? String(year) : `${String(year - 1).slice(2)}/${String(year).slice(2)}`),
     health: healthScore(c.copro, c.account),
     shareRatio: shareRatio(c.lots),
     /** "Lot 0011" or "Lots 0011 · 0075" */
