@@ -29,6 +29,7 @@ Mettre en œuvre les maquettes Mycockpitimo (vérification des charges de coprop
 | Desktop | **Electron 45**, `contextIsolation`, `sandbox`, preload minimal (`window.mycockpit`) ; liens externes ouverts dans le navigateur | Sécurité Electron recommandée |
 | Sécurité web | CSP injectée au build (pas en dev, Fast Refresh a besoin d'inline) | |
 | Tests unitaires | **Vitest + Testing Library** (jsdom) | Même config que Vite |
+| Qualité | **ESLint 9** (flat config, typescript-eslint, react-hooks), 0 avertissement toléré ; **GitHub Actions** (`.github/workflows/ci.yml`) : typecheck + lint + Vitest + build, e2e web, smoke Electron sous xvfb | |
 | Tests e2e | **Playwright** : projets `desktop` (1280×860) et `mobile` (iPhone 13, rendu Chromium) + smoke test **Electron** | Couvre les deux mises en page et l'app desktop |
 
 ### Règles métier implémentées (`src/domain/charges.ts`, `src/domain/import/`)
@@ -109,7 +110,8 @@ Raccourci « Envoyer à Mycockpit » : bouton « Ajouter le raccourci » (écran
 npm test                  # unitaires (Vitest)
 npm run test:e2e          # e2e web, desktop + mobile (build "e2e" en mode démo, servi par scripts/serve-dist.mjs)
 npm run test:e2e:electron # smoke test de l'app desktop
-npm run test:all          # typecheck + unitaires + e2e web
+npm run lint              # ESLint
+npm run test:all          # typecheck + lint + unitaires + e2e web
 ```
 
 État au 25/11/2026 : **111 tests unitaires OK** (dont le parseur sur la fixture et, en local, sur les vrais PDF de `docs/`), **44 e2e OK** (22 scénarios × 2 viewports, dont l'import du PDF de démo), **1 e2e Electron OK** (inclut la lecture d'un PDF depuis `file://`), typecheck OK, build OK.
@@ -136,6 +138,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [x] **Multi-lots** (appartement + parking…), analyse groupée par lot, assistant qui distingue les lots
 - [x] **Relevé de compte** importé : montant réellement dû, opérations, avance de trésorerie et fonds travaux mis à jour
 - [x] Explications automatiques des écarts (dont la troncature du syndic)
+- [x] ESLint + CI GitHub Actions (pas encore exécutée : aucun dépôt distant configuré)
 - [x] **Exercice décalé** (ex. octobre → septembre) : détecté à l'import, échéancier, libellés « 2025/2026 », RPC Supabase (`fiscal`, `schedule` dans la charge utile ; bascule d'exercice côté serveur)
 
 ### Reste à faire / pistes
@@ -148,7 +151,6 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [ ] Invitations pour rejoindre une copro existante (aujourd'hui chaque onboarding crée sa copro : choix de sécurité, cf. migration)
 - [ ] Données « copro » (santé, budget, benchmark, documents, AG) : alimentées par le seed ; prévoir qui les saisit (syndic ? conseil syndical ? import ?)
 - [ ] Brancher les fichiers de documents (Storage `documents`) et le cache hors ligne réel (le code de cache existe, il manque les URLs signées)
-- [ ] CI (GitHub Actions : typecheck, Vitest, Playwright), linter (ESLint)
 - [ ] Signature/notarisation des binaires Electron, mises à jour automatiques
 - [ ] Générer les types Supabase (`npm run supabase:types`) une fois la stack lancée
 
