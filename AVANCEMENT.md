@@ -150,6 +150,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [x] **Multi-lots** (appartement + parking…), analyse groupée par lot, assistant qui distingue les lots
 - [x] **Relevé de compte** importé : montant réellement dû, opérations, avance de trésorerie et fonds travaux mis à jour
 - [x] Explications automatiques des écarts (dont la troncature du syndic)
+- [x] **Données copro saisies par le copropriétaire** (décision 26/11) : formulaire **budget** (`/copro/budget` : postes du budget voté, impayés, budget exécuté, objectif fonds travaux ⇒ répartition et score de santé), formulaire **AG** (`/copro/ag/modifier` : date, lieu, résolutions avec impact sans coût / variation du budget / travaux ; les votes des résolutions conservées sont gardés ; suppression), **import de documents PDF** (nom et catégorie devinés du nom de fichier, 20 Mo max ; ouverture dans le lecteur PDF ; suppression). Démo : fichiers dans IndexedDB. Supabase : bucket `documents` (`<copro>/<uuid>_<nom>`), URL signée 5 min, RPC `save_budget` / `save_assembly` réservées au créateur de la copro (`owned_copro()`), politiques d'écriture des documents pour les membres. Validé sur PGlite
 - [x] **Notifications** (décision 26/11 : calculées sur l'appareil, app ouverte, pas de push / e-mail / processus résident) : cloche avec compteur et panneau (`src/domain/notifications.ts`, `src/app/notifications.ts`) — rappels J-7 et J-1, échéance en retard, écarts significatifs du dernier appel, AG à 14 jours (selon les préférences du Profil). Notification système (navigateur, PWA via le service worker, Windows via Electron avec AppUserModelID) une seule fois par rappel, après autorisation (bouton « Activer » dans le Profil). États « lu » / « déjà affiché » par appareil (localStorage). iPhone : pas de notification système hors push, la cloche suffit
 - [x] **Paiement (v1)** : cases à cocher dans l'échéancier (prochaine échéance par défaut) + « Payer » ; « Payer maintenant » (accueil) règle le montant dû. Les échéances passent « Payé », le montant dû baisse et une ligne « Paiement enregistré dans Mycockpitimo » est ajoutée au relevé (`recordPayment`, RPC `record_payment`). Aucun argent ne circule
 - [x] **Assistant LLM** (Claude Opus 5.5, Edge Function `assistant`, données anonymisées, quota, repli local)
@@ -164,9 +165,9 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [ ] Assistant : déployer la fonction (`npx supabase functions deploy assistant`, `npx supabase secrets set ANTHROPIC_API_KEY=…`) et l'essayer sur de vraies questions (non testé contre l'API réelle : tests avec client simulé) ; réponses en flux (streaming) si la latence gêne
 - [ ] Paiement réel (lien syndic, virement ou prestataire) : plus tard ; pour l'instant le bouton enregistre le paiement
 - [ ] Notifications app fermée (push web, e-mail) : non retenu pour l'instant (décision 26/11) ; il faudrait clés VAPID + Edge Function planifiée
-- [ ] **Données « copro »** (santé, budget, benchmark, documents, AG) : alimentées par le seed seulement. Rôle unique = copropriétaire ⇒ c'est lui qui les saisit ou les importe (écrans de saisie à faire ; aujourd'hui vides pour un nouveau compte Supabase)
+- [ ] Benchmark (comparaison avec des immeubles similaires) : toujours alimenté par le seed seulement ; source de données à trouver
 - Pas d'invitations ni de rôles conseil syndical / syndic (décision 26/11 : copropriétaire seul)
-- [ ] Brancher les fichiers de documents (Storage `documents`) et le cache hors ligne réel (le code de cache existe, il manque les URLs signées)
+- [ ] Documents hors ligne avec Supabase : le bouton mémorise le choix mais ne met pas encore le fichier en cache (URL signée à télécharger dans Cache Storage). En démo, les fichiers sont déjà sur l'appareil (IndexedDB)
 - [ ] Signature du binaire Windows (certificat de signature de code) et mises à jour automatiques
 - [ ] GitHub : créer le dépôt (fait par le propriétaire) et le dépôt privé de releases (+ `RELEASES_REPO`, `RELEASES_TOKEN`), activer Pages (« Source : GitHub Actions »), renseigner les variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (vides ⇒ site en mode démo) et ajouter l'URL Pages dans Supabase Auth (Site URL / Redirect URLs)
 - [ ] Générer les types Supabase (`npm run supabase:types`) une fois la stack lancée
@@ -182,4 +183,4 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 7. ~~Rôles~~ : **décidé** — copropriétaire seul.
 8. ~~Hébergement~~ : **décidé** — GitHub Pages pour l'instant (pas de domaine).
 9. ~~Desktop~~ : **décidé** — Windows seul.
-10. **Données copro** : quelles données le copropriétaire saisit-il lui-même (santé, budget, documents, AG) et sous quelle forme (formulaires, import de PDF d'AG) ?
+10. ~~Données copro~~ : **décidé** — formulaires pour budget et AG, import PDF pour les documents.

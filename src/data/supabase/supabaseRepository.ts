@@ -5,6 +5,7 @@ import { analyse, thresholdsFor } from '@/domain/charges';
 import type { ParsedChargeCall } from '@/domain/import';
 import { planImport, type ImportPlan } from '@/domain/import/apply';
 import type { PaymentInput } from '@/domain/payment';
+import { budgetItemsOf, type AssemblyInput, type BudgetInput, type DocumentInput } from '@/domain/coproData';
 import { buildSchedule, fiscalYearOf } from '@/domain/schedule';
 import type {
   AccountEntry,
@@ -104,6 +105,24 @@ export const toImportPayload = (p: ParsedChargeCall, plan: ImportPlan, now = new
   }),
   advances: { treasury: p.advances.treasury, works_fund: p.advances.worksFund },
   statement: p.statement ? { amount_due: p.statement.amountDue, due_date: p.statement.dueDate, entries: p.statement.entries } : null,
+});
+
+/** Body of the `save_assembly` RPC (see the migration). */
+export const toAssemblyPayload = (a: AssemblyInput) => ({
+  id: a.id ?? null,
+  // Typed as local time on the device: sent as an absolute instant.
+  scheduled_at: new Date(a.scheduledAt).toISOString(),
+  location: a.location,
+  resolutions: a.resolutions.map((r) => ({
+    id: r.id ?? null,
+    title: r.title,
+    subtitle: r.subtitle,
+    explanation: r.explanation,
+    impact_kind: r.impact.kind,
+    impact_rate: r.impact.kind === 'budget' ? r.impact.rate : null,
+    impact_amount: r.impact.kind === 'works' ? r.impact.amount : null,
+    impact_installments: r.impact.kind === 'works' ? (r.impact.installments ?? null) : null,
+  })),
 });
 
 export const mapLine = (r: Row): ChargeLine => ({
@@ -380,6 +399,56 @@ export class SupabaseRepository implements Repository {
     must(
       await this.sb.from('notification_prefs').upsert({ user_id: await this.uid(), reminders: p.reminders, variance_alerts: p.varianceAlerts, ag_reminder: p.agReminder, alert_threshold: p.alertThreshold }),
     );
+  }
+
+  private async coproId(): Promise<string> {
+    const acc = must(await this.sb.from('owner_accounts').select('copro_id').eq('owner_id', await this.uid()).order('created_at').limit(1).single()) as Row;
+    return acc.copro_id;
+  }
+
+  async saveBudget(input: BudgetInput) {
+    must(
+      await this.sb.rpc('save_budget', {
+        p_year: input.year,
+        p_items: budgetItemsOf(input),
+        p_unpaid_rate: input.unpaidRate,
+        p_budget_executed_rate: input.budgetExecutedRate,
+        p_works_fund_target: input.worksFundTarget,
+      }),
+    );
+  }
+
+  async saveAssembly(input: AssemblyInput | null) {
+    must(await this.sb.rpc('save_assembly', { p_payload: input ? toAssemblyPayload(input) : null }));
+  }
+
+  async addDocument(file: File, meta: DocumentInput) {
+    const copro = await this.coproId();
+    const path = `${copro}/${crypto.randomUUID()}_${safeName(file.name)}`;
+    must(await this.sb.storage.from('documents').upload(path, file, { contentType: 'application/pdf' }));
+    const { data, error } = await this.sb
+      .from('documents')
+      .insert({ copro_id: copro, name: meta.name.trim(), category: meta.category, doc_date: meta.date, size_bytes: file.size, storage_path: path })
+      .select()
+      .single();
+    if (error) {
+      await this.sb.storage.from('documents').remove([path]);
+      throw new Error(error.message);
+    }
+    return mapDocument(data as Row);
+  }
+
+  async deleteDocument(id: string) {
+    const row = must(await this.sb.from('documents').select('storage_path').eq('id', id).single()) as Row;
+    must(await this.sb.from('documents').delete().eq('id', id));
+    if (row.storage_path) await this.sb.storage.from('documents').remove([row.storage_path]);
+  }
+
+  async getDocumentFile(doc: { id: string }) {
+    const row = must(await this.sb.from('documents').select('storage_path').eq('id', doc.id).single()) as Row;
+    if (!row.storage_path) return null;
+    const signed = must(await this.sb.storage.from('documents').createSignedUrl(row.storage_path, 300)) as { signedUrl: string };
+    return signed.signedUrl;
   }
 
   async recordPayment(input: PaymentInput) {

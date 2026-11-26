@@ -293,6 +293,9 @@ create policy "own imports" on public.imports for all using (public.owns_account
 
 create policy "members read budget" on public.budget_items for select using (public.is_copro_member(copro_id));
 create policy "members read documents" on public.documents for select using (public.is_copro_member(copro_id));
+-- The owner is the only role (decision 26/11/2026): members add and remove the copro's documents.
+create policy "members add documents" on public.documents for insert with check (public.is_copro_member(copro_id));
+create policy "members remove documents" on public.documents for delete using (public.is_copro_member(copro_id));
 create policy "members read assemblies" on public.assemblies for select using (public.is_copro_member(copro_id));
 create policy "members read resolutions" on public.resolutions for select
   using (exists (select 1 from public.assemblies a where a.id = assembly_id and public.is_copro_member(a.copro_id)));
@@ -321,6 +324,10 @@ create policy "own uploads write" on storage.objects for insert
   with check (bucket_id in ('charge-calls','incident-photos') and (storage.foldername(name))[1] = auth.uid()::text);
 -- Copro documents are stored under "<copro_id>/<file>".
 create policy "members read documents files" on storage.objects for select
+  using (bucket_id = 'documents' and public.is_copro_member(((storage.foldername(name))[1])::uuid));
+create policy "members write documents files" on storage.objects for insert
+  with check (bucket_id = 'documents' and public.is_copro_member(((storage.foldername(name))[1])::uuid));
+create policy "members delete documents files" on storage.objects for delete
   using (bucket_id = 'documents' and public.is_copro_member(((storage.foldername(name))[1])::uuid));
 
 -- ================================================================ Onboarding RPC
@@ -575,3 +582,89 @@ end $$;
 
 revoke all on function public.record_payment from public;
 grant execute on function public.record_payment to authenticated;
+
+-- ================================================================ Copro data entered by the owner
+-- Budget and general assembly are copro-level data: only the user who created the copro may change them
+-- (one owner per copro today; see complete_onboarding). Mirrors applyBudget / applyAssembly in src/domain/coproData.ts.
+create or replace function public.owned_copro()
+returns uuid language sql stable security definer set search_path = public as $$
+  select c.id from coproprietes c join owner_accounts a on a.copro_id = c.id
+   where a.owner_id = auth.uid() and c.created_by = auth.uid()
+   order by a.created_at limit 1;
+$$;
+
+create or replace function public.save_budget(
+  p_year integer, p_items jsonb, p_unpaid_rate numeric, p_budget_executed_rate numeric, p_works_fund_target numeric
+) returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_copro uuid := public.owned_copro();
+  v_item jsonb;
+  v_pos integer := 0;
+begin
+  if v_copro is null then raise exception 'not allowed'; end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'budget items required'; end if;
+  delete from budget_items where copro_id = v_copro and year = p_year;
+  for v_item in select * from jsonb_array_elements(p_items) loop
+    v_pos := v_pos + 1;
+    insert into budget_items (copro_id, year, position, label, amount, color)
+    values (v_copro, p_year, v_pos, v_item ->> 'label', (v_item ->> 'amount')::numeric, coalesce(v_item ->> 'color', 'var(--gray-300)'));
+  end loop;
+  update coproprietes set unpaid_rate = p_unpaid_rate, budget_executed_rate = p_budget_executed_rate where id = v_copro;
+  update owner_accounts set works_fund_target = p_works_fund_target where copro_id = v_copro and owner_id = auth.uid();
+end $$;
+
+-- p_payload: {id|null, scheduled_at, location, resolutions:[{id|null, title, subtitle, explanation,
+--   impact_kind, impact_rate, impact_amount, impact_installments}]} ; null removes the assembly.
+-- Resolutions keep their id (and their votes) when they are still in the list.
+create or replace function public.save_assembly(p_payload jsonb)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_copro uuid := public.owned_copro();
+  v_id uuid := nullif(p_payload ->> 'id', '')::uuid;
+  v_reso jsonb;
+  v_reso_id uuid;
+  v_kept uuid[] := '{}';
+  v_pos integer := 0;
+begin
+  if v_copro is null then raise exception 'not allowed'; end if;
+  if v_id is not null and not exists (select 1 from assemblies where id = v_id and copro_id = v_copro) then
+    raise exception 'assembly not found';
+  end if;
+  if p_payload is null or jsonb_typeof(p_payload) = 'null' then
+    delete from assemblies where copro_id = v_copro and scheduled_at >= now() - interval '1 day';
+    return null;
+  end if;
+  if v_id is null then
+    insert into assemblies (copro_id, scheduled_at, location)
+    values (v_copro, (p_payload ->> 'scheduled_at')::timestamptz, coalesce(p_payload ->> 'location', '')) returning id into v_id;
+  else
+    update assemblies set scheduled_at = (p_payload ->> 'scheduled_at')::timestamptz, location = coalesce(p_payload ->> 'location', '') where id = v_id;
+  end if;
+  for v_reso in select * from jsonb_array_elements(coalesce(p_payload -> 'resolutions', '[]')) loop
+    v_pos := v_pos + 1;
+    v_reso_id := nullif(v_reso ->> 'id', '')::uuid;
+    if v_reso_id is not null and exists (select 1 from resolutions where id = v_reso_id and assembly_id = v_id) then
+      update resolutions set position = v_pos, title = v_reso ->> 'title', subtitle = coalesce(v_reso ->> 'subtitle', ''),
+        explanation = coalesce(v_reso ->> 'explanation', ''), impact_kind = coalesce(v_reso ->> 'impact_kind', 'none'),
+        impact_rate = (v_reso ->> 'impact_rate')::numeric, impact_amount = (v_reso ->> 'impact_amount')::numeric,
+        impact_installments = (v_reso ->> 'impact_installments')::integer
+      where id = v_reso_id;
+    else
+      insert into resolutions (assembly_id, position, title, subtitle, explanation, impact_kind, impact_rate, impact_amount, impact_installments)
+      values (v_id, v_pos, v_reso ->> 'title', coalesce(v_reso ->> 'subtitle', ''), coalesce(v_reso ->> 'explanation', ''),
+              coalesce(v_reso ->> 'impact_kind', 'none'), (v_reso ->> 'impact_rate')::numeric, (v_reso ->> 'impact_amount')::numeric,
+              (v_reso ->> 'impact_installments')::integer)
+      returning id into v_reso_id;
+    end if;
+    v_kept := v_kept || v_reso_id;
+  end loop;
+  delete from resolutions where assembly_id = v_id and not (id = any (v_kept));
+  return v_id;
+end $$;
+
+revoke all on function public.owned_copro from public;
+revoke all on function public.save_budget from public;
+revoke all on function public.save_assembly from public;
+grant execute on function public.owned_copro to authenticated;
+grant execute on function public.save_budget to authenticated;
+grant execute on function public.save_assembly to authenticated;

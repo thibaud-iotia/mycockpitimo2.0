@@ -1200,3 +1200,16 @@ p {
 .notif__item.is-unread .notif__dot--brand { background: var(--brand); }
 .notif__title { display: block; color: var(--text-heading); font-size: 14px; font-weight: 600; }
 .notif__body { display: block; font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+/* ---------------------------------------------------------------- copro data forms */
+.form-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.form-row > .field { min-width: 140px; }
+.budget-row { display: flex; align-items: center; gap: 8px; }
+.budget-row__swatch { flex: none; width: 10px; height: 34px; border-radius: 6px; }
+.budget-row__amount { width: 120px; text-align: right; }
+.shell--mobile .budget-row__amount { width: 96px; }
+.field input[type="file"] { height: auto; padding: 10px 14px; }
+.icon-btn:disabled { opacity: 0.4; cursor: default; }
+.icon-btn--sm { width: 32px; height: 32px; flex: none; }
+.doc-row__open { border: 0; background: transparent; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.doc-row__open:hover .list-row__title { color: var(--brand); }

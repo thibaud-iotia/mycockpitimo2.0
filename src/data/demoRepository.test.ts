@@ -133,4 +133,32 @@ describe('DemoRepository', () => {
     expect(e.mode).toBe('demo');
     expect(e.data.profile.email).toBe('jean.dubois@example.com');
   });
+
+  it('stores imported documents on the device and removes them', async () => {
+    const repo = make();
+    const file = new File([new Uint8Array([37, 80, 68, 70])], 'pv.pdf', { type: 'application/pdf' });
+    const doc = await repo.addDocument(file, { name: 'PV AG 2026', category: 'AG', date: '2026-12-01' });
+    const c = await repo.getCockpit();
+    expect(c.documents[0]).toMatchObject({ id: doc.id, name: 'PV AG 2026', sizeBytes: 4 });
+    const blob = await repo.getDocumentFile(doc);
+    expect(blob).toBeInstanceOf(Blob);
+    expect((blob as Blob).size).toBe(4);
+    expect(await repo.getDocumentFile(c.documents.find((d) => d.id === 'd1')!)).toBeNull();
+    await repo.deleteDocument(doc.id);
+    expect((await repo.getCockpit()).documents.some((d) => d.id === doc.id)).toBe(false);
+    expect(await repo.getDocumentFile(doc)).toBeNull();
+  });
+
+  it('saves the budget and the general assembly', async () => {
+    const repo = make();
+    await repo.saveBudget({ year: 2026, items: [{ label: 'Charges', amount: 1000 }], unpaidRate: 0.1, budgetExecutedRate: 0.5, worksFundTarget: 800 });
+    let c = await repo.getCockpit();
+    expect(c.budgetItems).toHaveLength(1);
+    expect(c.copro.unpaidRate).toBe(0.1);
+    await repo.saveAssembly({ scheduledAt: '2027-05-01T18:00:00', location: 'Mairie', resolutions: [{ title: 'Toit', subtitle: '', explanation: '', impact: { kind: 'none' } }] });
+    c = await repo.getCockpit();
+    expect(c.assembly).toMatchObject({ location: 'Mairie', resolutions: [{ title: 'Toit', vote: null }] });
+    await repo.saveAssembly(null);
+    expect((await repo.getCockpit()).assembly).toBeNull();
+  });
 });

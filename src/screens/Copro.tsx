@@ -3,7 +3,7 @@ import { useCockpitData } from '@/app/providers';
 import { eurRound, pctInt } from '@/domain/format';
 import { budgetSplit, worksFundRatio } from '@/domain/insights';
 import { Icon, type IconName } from '@/ui/Icon';
-import { Badge, Card, CardTitle, ProgressBar, ProgressRing } from '@/ui/primitives';
+import { Badge, Button, Card, CardTitle, ProgressBar, ProgressRing } from '@/ui/primitives';
 
 const HUB: { to: string; label: string; sub: string; icon: IconName }[] = [
   { to: 'assistant', label: 'Assistant', sub: 'Comprenez un écart, rédigez au syndic', icon: 'chat' },
@@ -43,6 +43,9 @@ export function Copro() {
           <div>
             <div className="card__title card__title--lg">{c.copro.name}</div>
             <p className="body-sm">Score de santé calculé sur {d.health.criteria.length} critères.</p>
+            <button type="button" className="link-btn" onClick={() => navigate('/copro/budget')}>
+              Mettre à jour les chiffres
+            </button>
           </div>
         </div>
         {d.health.criteria.map((h) => (
@@ -72,9 +75,23 @@ export function Copro() {
         </div>
       </Card>
 
+      {split.length === 0 && (
+        <Card className="span-all stack-12">
+          <CardTitle>Où va votre argent</CardTitle>
+          <p className="body-sm">Saisissez le budget prévisionnel voté en AG pour voir sa répartition.</p>
+          <div>
+            <Button onClick={() => navigate('/copro/budget')}>Saisir le budget</Button>
+          </div>
+        </Card>
+      )}
       {split.length > 0 && (
         <Card className="span-all stack-14">
-          <CardTitle>Où va votre argent</CardTitle>
+          <div className="row-between">
+            <CardTitle>Où va votre argent</CardTitle>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/copro/budget')}>
+              Modifier
+            </Button>
+          </div>
           {split.map((s) => (
             <div key={s.label} className="split-row">
               <span className="strong">{s.label}</span>

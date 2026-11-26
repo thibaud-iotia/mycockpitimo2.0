@@ -30,6 +30,8 @@ function useHeader() {
     '/copro/assistant': ['Assistant', 'Vos charges, expliquées'],
     '/copro/documents': ['Documents', 'Coffre-fort de la copro'],
     '/copro/ag': ['Assemblée générale', 'Préparez votre vote'],
+    '/copro/ag/modifier': ['Assemblée générale', 'Convocation et résolutions'],
+    '/copro/budget': ['Budget de la copro', `Exercice ${d.fiscalYearLabel}`],
     '/copro/signalements': ['Signalements', "Problèmes dans l'immeuble"],
     '/copro/tendances': ['Tendances', `Charges depuis ${c.annualTotals[0] ? d.yearLabel(c.annualTotals[0].year) : '—'}`],
   };

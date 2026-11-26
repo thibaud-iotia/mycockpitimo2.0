@@ -3,6 +3,8 @@ import type { LlmRequest } from '@/domain/assistantLlm';
 import { analyse, thresholdsFor } from '@/domain/charges';
 import { applyImport, type LineArchive } from '@/domain/import/apply';
 import { recordPayment, type PaymentInput } from '@/domain/payment';
+import { addDocumentTo, applyAssembly, applyBudget, type AssemblyInput, type BudgetInput, type DocumentInput } from '@/domain/coproData';
+import { indexedDbBlobStore, type BlobStore } from './blobStore';
 import type { ParsedChargeCall } from '@/domain/import';
 import { buildSchedule, fiscalYearOf } from '@/domain/schedule';
 import type { ChatMessage, Cockpit, Incident, NewIncident, NotificationPrefs, OnboardingInput, Rsvp, VoteChoice } from '@/domain/types';
@@ -30,6 +32,8 @@ export interface DemoOptions {
   /** Delay between two progress ticks of the simulated import (ms). */
   tickMs?: number;
   now?: () => Date;
+  /** Where imported document files are kept (IndexedDB by default). */
+  files?: BlobStore;
 }
 
 /** Local repository seeded with the mockup data. Any e-mail/password is accepted. */
@@ -38,12 +42,14 @@ export class DemoRepository implements Repository {
   private store: KeyValueStore;
   private tickMs: number;
   private now: () => Date;
+  private files: BlobStore;
   private listeners = new Set<(s: Session | null) => void>();
 
   constructor(opts: DemoOptions = {}) {
     this.store = opts.store ?? safeStorage();
     this.tickMs = opts.tickMs ?? 220;
     this.now = opts.now ?? (() => new Date());
+    this.files = opts.files ?? indexedDbBlobStore();
   }
 
   // ---------- persistence ----------
@@ -198,6 +204,32 @@ export class DemoRepository implements Repository {
     this.mutate((c) => {
       c.prefs = prefs;
     });
+  }
+
+  async saveBudget(input: BudgetInput) {
+    this.write(applyBudget(this.read(), input));
+  }
+
+  async saveAssembly(input: AssemblyInput | null) {
+    this.write(applyAssembly(this.read(), input, newId));
+  }
+
+  async addDocument(file: File, meta: DocumentInput) {
+    const doc = { id: newId('doc'), name: meta.name.trim(), category: meta.category, date: meta.date, sizeBytes: file.size };
+    await this.files.put(doc.id, file);
+    this.write(addDocumentTo(this.read(), doc));
+    return doc;
+  }
+
+  async deleteDocument(id: string) {
+    await this.files.remove(id);
+    this.mutate((c) => {
+      c.documents = c.documents.filter((d) => d.id !== id);
+    });
+  }
+
+  async getDocumentFile(doc: { id: string }) {
+    return this.files.get(doc.id);
   }
 
   async recordPayment(input: PaymentInput) {

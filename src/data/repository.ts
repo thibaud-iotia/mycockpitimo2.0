@@ -1,10 +1,12 @@
 import type { AssistantReply } from '@/domain/assistant';
 import type { LlmRequest } from '@/domain/assistantLlm';
 import type { ParsedChargeCall } from '@/domain/import';
+import type { AssemblyInput, BudgetInput, DocumentInput } from '@/domain/coproData';
 import type { PaymentInput } from '@/domain/payment';
 import type {
   ChatMessage,
   Cockpit,
+  CoproDocument,
   ImportRecord,
   NewIncident,
   NotificationPrefs,
@@ -50,6 +52,14 @@ export interface Repository {
   importChargeCall(file: File, parsed: ParsedChargeCall, onProgress: ProgressFn): Promise<ImportResult>;
   /** Record a payment of the selected calls (first version: no bank connection, see domain/payment.ts). */
   recordPayment(input: PaymentInput): Promise<void>;
+  /** Copro data entered by the owner (domain/coproData.ts). */
+  saveBudget(input: BudgetInput): Promise<void>;
+  /** Create or update the next general assembly (votes of kept resolutions survive); null removes it. */
+  saveAssembly(input: AssemblyInput | null): Promise<void>;
+  addDocument(file: File, meta: DocumentInput): Promise<CoproDocument>;
+  deleteDocument(id: string): Promise<void>;
+  /** The document's file (demo: Blob kept on the device; Supabase: short-lived signed URL), null when none. */
+  getDocumentFile(doc: CoproDocument): Promise<Blob | string | null>;
   setRsvp(assemblyId: string, rsvp: Rsvp): Promise<void>;
   setVote(resolutionId: string, choice: VoteChoice): Promise<void>;
   createIncident(input: NewIncident): Promise<void>;

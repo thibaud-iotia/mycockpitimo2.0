@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { exportPdf } from '@/app/actions';
 import { useCockpitData, useRepoMutation, useToast } from '@/app/providers';
 import { dateTimeLong, daysBetween, eur } from '@/domain/format';
@@ -21,12 +22,21 @@ export const impactText = (i: ImpactResult) => {
 export function Assembly() {
   const { c, d } = useCockpitData();
   const say = useToast();
+  const navigate = useNavigate();
   const ag = c.assembly;
   const [open, setOpen] = useState<string | null>(ag?.resolutions[1]?.id ?? ag?.resolutions[0]?.id ?? null);
   const rsvp = useRepoMutation((r, v: Rsvp) => r.setRsvp(ag!.id, v));
   const vote = useRepoMutation((r, v: { id: string; choice: VoteChoice }) => r.setVote(v.id, v.choice));
 
-  if (!ag) return <div className="card empty">Aucune assemblée générale n'est planifiée pour le moment.</div>;
+  if (!ag)
+    return (
+      <div className="card empty stack-12">
+        <p>Aucune assemblée générale n'est planifiée pour le moment.</p>
+        <div>
+          <Button onClick={() => navigate('/copro/ag/modifier')}>Planifier une AG</Button>
+        </div>
+      </div>
+    );
   const days = daysBetween(new Date(), ag.scheduledAt);
 
   const onExport = async () => {
@@ -61,9 +71,14 @@ export function Assembly() {
       </div>
       <div className="row-between no-print">
         <h2 className="card__title">Résolutions à voter</h2>
-        <Button variant="secondary" size="sm" onClick={onExport}>
-          Exporter ma synthèse
-        </Button>
+        <div className="row-8">
+          <Button variant="ghost" size="sm" onClick={() => navigate('/copro/ag/modifier')}>
+            Modifier
+          </Button>
+          <Button variant="secondary" size="sm" onClick={onExport}>
+            Exporter ma synthèse
+          </Button>
+        </div>
       </div>
       <div className="stack-10 no-print">
         {ag.resolutions.map((r, i) => {
@@ -80,7 +95,7 @@ export function Assembly() {
               </button>
               {isOpen && (
                 <div className="reso__body">
-                  <p className="body-sm">{r.explanation}</p>
+                  {r.explanation && <p className="body-sm">{r.explanation}</p>}
                   <div className="note note--warning">
                     Pour vous : <b>{impactText(resolutionImpact(r.impact, c.lots, d.annualCharges))}</b>
                   </div>
