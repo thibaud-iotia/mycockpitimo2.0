@@ -7,7 +7,18 @@ import type { ChargeCall, ChargeLine, Lot, VarianceKind } from './types';
  * - a line is "significant" when the gap reaches `alertAbs` (1 €, the alert threshold shown to users)
  *   OR when it represents at least `alertRel` of the expected amount (catches small items billed 20 % too much).
  */
-export const THRESHOLDS = { exactAbs: 0.05, alertAbs: 1, alertRel: 0.1 } as const;
+export interface Thresholds {
+  exactAbs: number;
+  alertAbs: number;
+  alertRel: number;
+}
+export const THRESHOLDS: Thresholds = { exactAbs: 0.05, alertAbs: 1, alertRel: 0.1 };
+
+/** Alert thresholds of a user: the € threshold is a preference, the others are fixed. */
+export const thresholdsFor = (prefs?: { alertThreshold?: number } | null): Thresholds => {
+  const abs = prefs?.alertThreshold;
+  return abs && abs > THRESHOLDS.exactAbs ? { ...THRESHOLDS, alertAbs: abs } : THRESHOLDS;
+};
 
 /** Expected share of an expense item for a lot, rounded to the cent. */
 export const expectedShare = (posteTotal: number, num: number, den: number): number => {
@@ -51,7 +62,7 @@ export const isTruncation = (l: Pick<ChargeLine, 'posteTotal' | 'sharesNum' | 's
 };
 
 /** Plain-French explanation of a line's variance, used when the line has no hand-written explanation. */
-export const explainVariance = (l: Omit<AnalysedLine, 'explanation'>): string => {
+export const explainVariance = (l: Omit<AnalysedLine, 'explanation'>, t: Thresholds = THRESHOLDS): string => {
   const cents = Math.round(Math.abs(l.variance) * 100);
   const gap = cents < 100 ? `${cents} centime${cents > 1 ? 's' : ''}` : eur(Math.abs(l.variance));
   switch (l.kind) {
@@ -61,7 +72,7 @@ export const explainVariance = (l: Omit<AnalysedLine, 'explanation'>): string =>
         ? `Écart de ${gap} : le syndic arrondit au centime inférieur. Sans conséquence.`
         : `Écart de ${gap}, cohérent avec un arrondi de facturation.`;
     case 'minor':
-      return `Écart de ${gap}, sous le seuil d'alerte de 1 €. À surveiller s'il se répète au prochain appel.`;
+      return `Écart de ${gap}, sous le seuil d'alerte de ${eur(t.alertAbs).replace(',00', '')}. À surveiller s'il se répète au prochain appel.`;
     case 'big':
       return l.variance > 0
         ? `Votre quote-part dépasse le calcul de ${pctInt(l.varianceRate)} (${gap}). Vérifiez la clé « ${l.sharesLabel} » et demandez le détail de répartition au syndic.`
@@ -69,7 +80,7 @@ export const explainVariance = (l: Omit<AnalysedLine, 'explanation'>): string =>
   }
 };
 
-export const analyseLine = (l: ChargeLine, lots: Lot[] = []): AnalysedLine => {
+export const analyseLine = (l: ChargeLine, lots: Lot[] = [], t: Thresholds = THRESHOLDS): AnalysedLine => {
   const expected = expectedShare(l.posteTotal, l.sharesNum, l.sharesDen);
   const variance = round2(l.billed - expected);
   const base = {
@@ -77,15 +88,15 @@ export const analyseLine = (l: ChargeLine, lots: Lot[] = []): AnalysedLine => {
     expected,
     variance,
     varianceRate: expected > 0 ? variance / expected : 0,
-    kind: classifyVariance(variance, expected),
+    kind: classifyVariance(variance, expected, t),
     sharesLabel: `${l.sharesNum}/${l.sharesDen}`,
     lot: lots.find((x) => x.id === l.lotId),
   };
-  return { ...base, explanation: l.explanation || explainVariance(base) };
+  return { ...base, explanation: l.explanation || explainVariance(base, t) };
 };
 
-export const analyse = (lines: ChargeLine[], lots: Lot[] = []): Analysis => {
-  const analysed = lines.map((l) => analyseLine(l, lots));
+export const analyse = (lines: ChargeLine[], lots: Lot[] = [], t: Thresholds = THRESHOLDS): Analysis => {
+  const analysed = lines.map((l) => analyseLine(l, lots, t));
   const totalBilled = round2(analysed.reduce((s, l) => s + l.billed, 0));
   const totalExpected = round2(analysed.reduce((s, l) => s + l.expected, 0));
   const counts: Record<VarianceKind, number> = { exact: 0, minor: 0, big: 0 };

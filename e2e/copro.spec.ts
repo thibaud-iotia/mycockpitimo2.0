@@ -70,6 +70,14 @@ test.describe('Ma copropriété', () => {
     await expect(sw).toHaveAttribute('aria-checked', 'false');
     await sw.click();
     await expect(sw).toHaveAttribute('aria-checked', 'true');
+    // Alert threshold: chosen in the profile, persisted and echoed in the notification setting.
+    const thresholds = page.getByRole('group', { name: "Seuil d'alerte" });
+    await expect(thresholds.getByRole('button', { name: '1 €' })).toHaveAttribute('aria-pressed', 'true');
+    await thresholds.getByRole('button', { name: '2 €' }).click();
+    await expect(thresholds.getByRole('button', { name: '2 €' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText("Dès qu'un poste dépasse 2 €")).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('group', { name: "Seuil d'alerte" }).getByRole('button', { name: '2 €' })).toHaveAttribute('aria-pressed', 'true');
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Télécharger mes données' }).click();
     expect((await download).suggestedFilename()).toBe('mycockpitimo-mes-donnees.json');

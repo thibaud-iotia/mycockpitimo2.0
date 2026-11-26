@@ -91,7 +91,7 @@ describe('Supabase row mappers', () => {
   });
 
   it('builds an empty snapshot for accounts without onboarding', () => {
-    const c = emptyCockpit({ id: 'u', fullName: 'A', email: 'a@b.fr', locale: 'Français', timezone: 'Europe/Paris' }, { reminders: true, varianceAlerts: true, agReminder: false });
+    const c = emptyCockpit({ id: 'u', fullName: 'A', email: 'a@b.fr', locale: 'Français', timezone: 'Europe/Paris' }, { reminders: true, varianceAlerts: true, agReminder: false, alertThreshold: 1 });
     expect(c.onboarded).toBe(false);
     expect(c.lines).toEqual([]);
   });

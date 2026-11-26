@@ -1,5 +1,5 @@
 import { createSeed } from '@/data/seed';
-import { analyse, analyseLine, cagr, classifyVariance, expectedShare, explainVariance, groupByLot, growth, isTruncation, paymentSummary } from './charges';
+import { THRESHOLDS, analyse, analyseLine, cagr, classifyVariance, thresholdsFor, expectedShare, explainVariance, groupByLot, growth, isTruncation, paymentSummary } from './charges';
 
 describe('expectedShare', () => {
   it('applies the tantièmes ratio and rounds to the cent', () => {
@@ -43,6 +43,19 @@ describe('classifyVariance', () => {
   });
   it('does not divide by zero when nothing is expected', () => {
     expect(classifyVariance(0.3, 0)).toBe('minor');
+  });
+  it('uses the threshold chosen by the user', () => {
+    expect(classifyVariance(1.5, 500, thresholdsFor({ alertThreshold: 2 }))).toBe('minor');
+    expect(classifyVariance(0.6, 500, thresholdsFor({ alertThreshold: 0.5 }))).toBe('big');
+    // 10 % of the expected share still counts; invalid or missing thresholds fall back to 1 €.
+    expect(classifyVariance(0.89, 4.11, thresholdsFor({ alertThreshold: 5 }))).toBe('big');
+    expect(thresholdsFor({ alertThreshold: 0 })).toEqual(THRESHOLDS);
+    expect(thresholdsFor(undefined).alertAbs).toBe(1);
+  });
+  it('mentions the user threshold in explanations', () => {
+    const l = analyseLine({ id: 'x', lotId: '', fund: 'adf', name: 'Eau', sharesNum: 1, sharesDen: 10, posteTotal: 1000, billed: 101.5, previousBilled: 0, explanation: '' }, [], thresholdsFor({ alertThreshold: 2 }));
+    expect(l.kind).toBe('minor');
+    expect(l.explanation).toMatch(/seuil d'alerte de 2\s€/);
   });
 });
 

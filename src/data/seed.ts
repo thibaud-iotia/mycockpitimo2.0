@@ -124,7 +124,7 @@ export const createSeed = (): Cockpit => ({
     { id: 'i1', title: "Ascenseur bloqué à l'étage 3", category: 'Ascenseur', location: 'Bât. A', description: '', createdAt: '2026-11-02T09:00:00', step: 1, linkedLine: 'Ascenseur bât. A', hasPhoto: false },
     { id: 'i2', title: 'Ampoule hors service, parking', category: 'Éclairage', location: 'Parking -1', description: '', createdAt: '2026-10-14T09:00:00', step: 2, linkedLine: '', hasPhoto: false },
   ],
-  prefs: { reminders: true, varianceAlerts: true, agReminder: false },
+  prefs: { reminders: true, varianceAlerts: true, agReminder: false, alertThreshold: 1 },
   imports: [
     { id: 'f1', fileName: 'appel_charges_T3_2026.pdf', sizeBytes: 2_400_000, createdAt: '2026-10-12T10:00:00', status: 'analysed' },
     { id: 'f2', fileName: 'IMG_4821.heic (photo)', sizeBytes: 3_100_000, createdAt: '2026-07-03T10:00:00', status: 'analysed' },

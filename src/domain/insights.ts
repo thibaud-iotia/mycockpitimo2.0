@@ -1,4 +1,4 @@
-import { analyse, cagr, growth, type AnalysedLine } from './charges';
+import { analyse, cagr, growth, thresholdsFor, type AnalysedLine } from './charges';
 import { round2 } from './format';
 import { fiscalYearLabel, fiscalYearOf } from './schedule';
 import type { AnnualTotal, BudgetItem, Cockpit, Copropriete, Lot, OwnerAccount, ResolutionImpact } from './types';
@@ -107,7 +107,7 @@ export const benchmarkPosition = (copro: Copropriete, lots: Lot[], annualCharges
 
 /** All derived figures for a cockpit snapshot, in one place so screens stay declarative. */
 export const deriveCockpit = (c: Cockpit) => {
-  const analysis = analyse(c.lines, c.lots);
+  const analysis = analyse(c.lines, c.lots, thresholdsFor(c.prefs));
   const annualCharges = round2(c.calls.reduce((s, x) => s + x.amount, 0));
   const previousAnnual = round2(c.previousYearCalls.reduce((s, x) => s + x, 0));
   const currentCall = c.calls.find((x) => x.id === c.currentCallId) ?? c.calls[c.calls.length - 1] ?? null;

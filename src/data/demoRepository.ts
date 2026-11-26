@@ -1,4 +1,4 @@
-import { analyse } from '@/domain/charges';
+import { analyse, thresholdsFor } from '@/domain/charges';
 import { applyImport, type LineArchive } from '@/domain/import/apply';
 import type { ParsedChargeCall } from '@/domain/import';
 import { buildSchedule, fiscalYearOf } from '@/domain/schedule';
@@ -155,7 +155,7 @@ export class DemoRepository implements Repository {
     this.write(cockpit);
     this.store.set(ARCHIVE_KEY, JSON.stringify(archive));
     const lines = cockpit.currentCallId === callId ? cockpit.lines : (archive[cockpit.calls.find((x) => x.id === callId)?.label ?? ''] ?? []);
-    const a = analyse(lines, cockpit.lots);
+    const a = analyse(lines, cockpit.lots, thresholdsFor(cockpit.prefs));
     return { record, lineCount: a.lines.length, bigCount: a.counts.big };
   }
 

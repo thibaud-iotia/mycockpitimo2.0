@@ -170,6 +170,8 @@ export interface NotificationPrefs {
   reminders: boolean;
   varianceAlerts: boolean;
   agReminder: boolean;
+  /** A gap of at least this amount (€) is significant (default 1 €; 10 % of the expected share also counts). */
+  alertThreshold: number;
 }
 
 export interface ImportRecord {

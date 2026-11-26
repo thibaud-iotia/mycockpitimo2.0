@@ -235,7 +235,9 @@ create table public.notification_prefs (
   user_id uuid primary key references auth.users (id) on delete cascade,
   reminders boolean not null default true,
   variance_alerts boolean not null default true,
-  ag_reminder boolean not null default false
+  ag_reminder boolean not null default false,
+  -- A gap of at least this amount (EUR) is significant; 10 % of the expected share also counts (src/domain/charges.ts).
+  alert_threshold numeric(8,2) not null default 1 check (alert_threshold > 0)
 );
 
 create table public.chat_messages (

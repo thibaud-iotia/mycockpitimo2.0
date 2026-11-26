@@ -108,13 +108,13 @@ describe('DemoRepository', () => {
     const repo = make();
     await repo.setRsvp('ag-2027', 'Procuration');
     await repo.setVote('r3', 'Contre');
-    await repo.updatePrefs({ reminders: false, varianceAlerts: false, agReminder: true });
+    await repo.updatePrefs({ reminders: false, varianceAlerts: false, agReminder: true, alertThreshold: 2 });
     await repo.createIncident({ category: 'Ascenseur', location: '', description: 'Bruit anormal', photo: null });
     await repo.appendChat([{ role: 'user', content: 'Bonjour', isDraft: false }]);
     const c = await repo.getCockpit();
     expect(c.assembly?.rsvp).toBe('Procuration');
     expect(c.assembly?.resolutions.find((r) => r.id === 'r3')?.vote).toBe('Contre');
-    expect(c.prefs).toEqual({ reminders: false, varianceAlerts: false, agReminder: true });
+    expect(c.prefs).toEqual({ reminders: false, varianceAlerts: false, agReminder: true, alertThreshold: 2 });
     expect(c.incidents[0]).toMatchObject({ title: 'Ascenseur : Bruit anormal', location: 'Parties communes', step: 0, linkedLine: 'Ascenseur bât. A' });
     expect(c.chat).toHaveLength(1);
   });

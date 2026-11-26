@@ -43,7 +43,7 @@ Mettre en œuvre les maquettes Mycockpitimo (vérification des charges de coprop
 - **Attendu** d'un poste = `total du poste pour l'immeuble × tantièmes du lot / total des tantièmes`, arrondi au centime.
 - **Écart** = facturé − attendu. Classement :
   - `exact` si |écart| < 0,05 € (bruit d'arrondi) ;
-  - `significatif` si |écart| ≥ 1 € (seuil d'alerte affiché) **ou** ≥ 10 % de l'attendu ;
+  - `significatif` si |écart| ≥ seuil d'alerte (**1 € par défaut, réglable dans le Profil** : 0,50 / 1 / 2 / 5 €) **ou** ≥ 10 % de l'attendu ;
   - sinon `mineur`.
 - Santé de la copro = moyenne de 3 sous-scores : impayés (0 % ⇒ 100, 50 % ⇒ 0), budget exécuté, fonds travaux vs objectif.
 - Impact AG : budget ⇒ `charges annuelles × taux` ; travaux ⇒ `montant × tantièmes / total`, éventuellement ÷ nombre d'appels.
@@ -138,6 +138,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [x] **Multi-lots** (appartement + parking…), analyse groupée par lot, assistant qui distingue les lots
 - [x] **Relevé de compte** importé : montant réellement dû, opérations, avance de trésorerie et fonds travaux mis à jour
 - [x] Explications automatiques des écarts (dont la troncature du syndic)
+- [x] Seuil d'alerte réglable (préférence `alertThreshold`, colonne `notification_prefs.alert_threshold`)
 - [x] ESLint + CI GitHub Actions (pas encore exécutée : aucun dépôt distant configuré)
 - [x] **Exercice décalé** (ex. octobre → septembre) : détecté à l'import, échéancier, libellés « 2025/2026 », RPC Supabase (`fiscal`, `schedule` dans la charge utile ; bascule d'exercice côté serveur)
 
@@ -158,7 +159,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 
 1. ~~Extraction des appels de charges~~ : **décidé** — parseur local par format, repli LLM plus tard. Il faut des exemples d'autres syndics pour élargir.
 2. **Assistant** : on branche un LLM (coût par question, données personnelles envoyées au fournisseur) ou on garde le moteur local ?
-3. **Seuils d'alerte** : la règle « ≥ 1 € ou ≥ 10 % » convient-elle ? Seuil réglable par l'utilisateur ?
+3. ~~Seuils d'alerte~~ : **décidé** — règle gardée, seuil en € réglable (Profil).
 4. **Chiffres de la maquette** (+4,7 %, 3,1 %/an, score 78) : on garde les valeurs calculées ?
 5. **Paiement** : lien vers l'espace du syndic, virement, ou prestataire (Stripe, GoCardless) ?
 6. ~~Multi-lots~~ : **fait** (une copro, plusieurs lots). Multi-copros (bailleur) : toujours ouvert.

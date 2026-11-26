@@ -4,7 +4,10 @@ import { downloadJson } from '@/app/actions';
 import { useCockpitData, useRepo, useRepoMutation, useToast } from '@/app/providers';
 import { initials } from '@/domain/format';
 import type { NotificationPrefs } from '@/domain/types';
-import { Button, Card, CardTitle, Switch } from '@/ui/primitives';
+import { Button, Card, CardTitle, Pill, Switch } from '@/ui/primitives';
+
+const THRESHOLD_CHOICES = [0.5, 1, 2, 5];
+const euros = (v: number) => (Number.isInteger(v) ? `${v} €` : `${v.toFixed(2).replace('.', ',')} €`);
 
 export function Profile() {
   const { c } = useCockpitData();
@@ -12,7 +15,8 @@ export function Profile() {
   const navigate = useNavigate();
   const say = useToast();
   const prefs = useRepoMutation((r, p: NotificationPrefs) => r.updatePrefs(p));
-  const set = (k: keyof NotificationPrefs) => (v: boolean) => prefs.mutate({ ...c.prefs, [k]: v });
+  const set = (k: 'reminders' | 'varianceAlerts' | 'agReminder') => (v: boolean) => prefs.mutate({ ...c.prefs, [k]: v });
+  const threshold = c.prefs.alertThreshold ?? 1;
 
   const exportData = async () => {
     downloadJson('mycockpitimo-mes-donnees.json', await repo.exportUserData());
@@ -65,8 +69,22 @@ export function Profile() {
       <Card className="stack-16">
         <CardTitle>Notifications</CardTitle>
         <Switch label="Rappels d'échéance" sub="J-7 et J-1 avant chaque appel" checked={c.prefs.reminders} onChange={set('reminders')} />
-        <Switch label="Alertes d'écart anormal" sub="Dès qu'un poste dépasse 1 €" checked={c.prefs.varianceAlerts} onChange={set('varianceAlerts')} />
+        <Switch label="Alertes d'écart anormal" sub={`Dès qu'un poste dépasse ${euros(threshold)}`} checked={c.prefs.varianceAlerts} onChange={set('varianceAlerts')} />
         <Switch label="Rappel assemblée générale" sub="Avec votre synthèse prête à exporter" checked={c.prefs.agReminder} onChange={set('agReminder')} />
+      </Card>
+      <Card className="stack-14">
+        <CardTitle>Seuil d'alerte</CardTitle>
+        <p className="muted-sm">
+          Un écart est signalé dès qu'il atteint ce montant, ou 10&nbsp;% de la quote-part calculée. Les écarts de moins de 5 centimes restent des
+          arrondis.
+        </p>
+        <div className="pills" role="group" aria-label="Seuil d'alerte">
+          {THRESHOLD_CHOICES.map((v) => (
+            <Pill key={v} active={threshold === v} onClick={() => prefs.mutate({ ...c.prefs, alertThreshold: v })}>
+              {euros(v)}
+            </Pill>
+          ))}
+        </div>
       </Card>
     </div>
   );

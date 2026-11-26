@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { analyse } from '@/domain/charges';
+import { analyse, thresholdsFor } from '@/domain/charges';
 import type { ParsedChargeCall } from '@/domain/import';
 import { planImport, type ImportPlan } from '@/domain/import/apply';
 import { buildSchedule, fiscalYearOf } from '@/domain/schedule';
@@ -209,6 +209,7 @@ export class SupabaseRepository implements Repository {
       reminders: prefsRow?.reminders ?? true,
       varianceAlerts: prefsRow?.variance_alerts ?? true,
       agReminder: prefsRow?.ag_reminder ?? false,
+      alertThreshold: prefsRow?.alert_threshold != null ? num(prefsRow.alert_threshold) : 1,
     };
     const account = (await this.sb.from('owner_accounts').select('*, copro:coproprietes(*)').eq('owner_id', uid).order('created_at').limit(1).maybeSingle()).data as Row | null;
 
@@ -334,7 +335,7 @@ export class SupabaseRepository implements Repository {
       call && call.id !== cockpit.currentCallId
         ? (must(await this.sb.from('charge_lines').select('*').eq('call_id', call.id).order('position')) as Row[]).map(mapLine)
         : cockpit.lines;
-    const a = analyse(lines, cockpit.lots);
+    const a = analyse(lines, cockpit.lots, thresholdsFor(cockpit.prefs));
     return {
       record: { id: rec.id, fileName: rec.file_name, sizeBytes: num(rec.size_bytes), createdAt: rec.created_at, status: 'analysed' },
       lineCount: a.lines.length,
@@ -374,7 +375,7 @@ export class SupabaseRepository implements Repository {
 
   async updatePrefs(p: NotificationPrefs) {
     must(
-      await this.sb.from('notification_prefs').upsert({ user_id: await this.uid(), reminders: p.reminders, variance_alerts: p.varianceAlerts, ag_reminder: p.agReminder }),
+      await this.sb.from('notification_prefs').upsert({ user_id: await this.uid(), reminders: p.reminders, variance_alerts: p.varianceAlerts, ag_reminder: p.agReminder, alert_threshold: p.alertThreshold }),
     );
   }
 
