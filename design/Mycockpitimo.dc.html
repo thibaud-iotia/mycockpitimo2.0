@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="_ds/certflix-design-system-0dfe9332-2ca3-4d47-a515-2cdfb315ab04/tokens/fonts.css">
+<link rel="stylesheet" href="_ds/certflix-design-system-0dfe9332-2ca3-4d47-a515-2cdfb315ab04/tokens/colors.css">
+<link rel="stylesheet" href="_ds/certflix-design-system-0dfe9332-2ca3-4d47-a515-2cdfb315ab04/tokens/typography.css">
+<link rel="stylesheet" href="_ds/certflix-design-system-0dfe9332-2ca3-4d47-a515-2cdfb315ab04/tokens/spacing.css">
+<link rel="stylesheet" href="_ds/certflix-design-system-0dfe9332-2ca3-4d47-a515-2cdfb315ab04/tokens/effects.css">
+<link rel="stylesheet" href="_ds/certflix-design-system-0dfe9332-2ca3-4d47-a515-2cdfb315ab04/tokens/base.css">
+<link rel="stylesheet" href="_ds/certflix-design-system-0dfe9332-2ca3-4d47-a515-2cdfb315ab04/styles.css">
+<script src="_ds/certflix-design-system-0dfe9332-2ca3-4d47-a515-2cdfb315ab04/_ds_bundle.js"></script>
+<style>body{margin:0;background:var(--surface-page);font-family:'Plus Jakarta Sans',sans-serif;color:var(--text-body)}a{color:var(--text-link)}a:hover{color:var(--text-link-hover)}button{font-family:inherit}</style>
+</helmet>
+
+<sc-if value="{{ isLogin }}" hint-placeholder-val="{{ false }}">
+<div class="theme-dark" style="min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;box-sizing:border-box;background:radial-gradient(600px 400px at 85% 0%,rgba(255,61,87,.22),transparent 70%),radial-gradient(500px 400px at 0% 100%,rgba(18,209,142,.16),transparent 70%),var(--surface-page);color:var(--text-body)">
+  <div style="width:100%;max-width:400px;display:flex;flex-direction:column;gap:28px">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="width:48px;height:48px;border-radius:14px;background:var(--grad-brand);display:grid;place-items:center;font:700 22px 'Space Grotesk';color:#fff;box-shadow:var(--glow-brand)">M</div>
+      <div style="font:700 28px 'Space Grotesk';letter-spacing:-.02em;color:var(--text-heading)">Mycockpit<span style="color:var(--brand)">imo</span></div>
+      <div style="font-size:16px;line-height:1.55">Vérifiez vos charges de copropriété en 30 secondes. Chaque quote-part, recalculée au tantième près.</div>
+    </div>
+    <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:16px">
+      <div style="font:700 20px 'Space Grotesk';color:var(--text-heading)">Bon retour</div>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--text-heading)">Adresse e-mail<input value="jean.dubois@example.com" style="height:46px;border-radius:14px;border:1.5px solid var(--border);background:var(--surface-inset);color:var(--text-heading);padding:0 14px;font:500 15px 'Plus Jakarta Sans'"></label>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--text-heading)">Mot de passe<input type="password" value="motdepasse" style="height:46px;border-radius:14px;border:1.5px solid var(--border);background:var(--surface-inset);color:var(--text-heading);padding:0 14px;font:500 15px 'Plus Jakarta Sans'"></label>
+      <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" block="{{ true }}" size="lg" onClick="{{ goHome }}" hint-size="100%,48px">Se connecter</x-import>
+      <div style="text-align:center;font-size:13px"><a href="#" style="font-weight:600">Mot de passe oublié ?</a></div>
+      <div style="display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text-muted)"><div style="flex:1;height:1px;background:var(--border)"></div>ou<div style="flex:1;height:1px;background:var(--border)"></div></div>
+      <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" variant="secondary" block="{{ true }}" size="lg" onClick="{{ startOnb }}" hint-size="100%,48px">Créer un compte</x-import>
+    </div>
+    <div style="display:flex;gap:16px;justify-content:center;font-size:13px;flex-wrap:wrap"><span>✓ Calcul par tantièmes</span><span>✓ Alertes d'écart</span><span>✓ Export AG</span></div>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isOnboard }}" hint-placeholder-val="{{ false }}">
+<div class="{{ themeClass }}" style="min-height:100vh;background:var(--surface-page);color:var(--text-body);display:flex;justify-content:center;padding:24px 16px;box-sizing:border-box">
+  <div style="width:100%;max-width:560px;display:flex;flex-direction:column;gap:20px">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <div style="font:700 18px 'Space Grotesk';letter-spacing:-.02em;color:var(--text-heading)">Mycockpit<span style="color:var(--brand)">imo</span></div>
+      <a href="#" onClick="{{ skipOnb }}" style="font-size:13px;font-weight:600">Passer</a>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;gap:6px">
+        <sc-for list="{{ onbDots }}" as="d" hint-placeholder-count="4"><div style="flex:1;height:6px;border-radius:99px;background:{{ d.bg }}"></div></sc-for>
+      </div>
+      <div style="font:600 11px 'Plus Jakarta Sans';letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted)">Étape {{ onbN }} sur 4 · {{ onbStepName }}</div>
+    </div>
+    <div>
+      <h1 style="margin:0;font:700 28px 'Space Grotesk';letter-spacing:-.02em;color:var(--text-heading)">{{ onbTitle }}</h1>
+      <p style="margin:8px 0 0;font-size:15px;line-height:1.6">{{ onbSub }}</p>
+    </div>
+    <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:22px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:16px">
+      <sc-for list="{{ onbFields }}" as="f" hint-placeholder-count="3">
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--text-heading)">{{ f.label }}
+        <input value="{{ f.value }}" onInput="{{ f.onInput }}" placeholder="{{ f.ph }}" style="height:46px;border-radius:14px;border:1.5px solid var(--border);background:var(--surface-inset);color:var(--text-heading);padding:0 14px;font:500 15px 'Plus Jakarta Sans'">
+        <span style="font-weight:500;font-size:12px;color:var(--text-muted)">{{ f.hint }}</span>
+      </label>
+      </sc-for>
+      <sc-if value="{{ onbShares }}" hint-placeholder-val="{{ false }}">
+      <div style="background:var(--accent-subtle);border-radius:14px;padding:14px;font-size:14px;line-height:1.5">Votre lot pèse <b style="color:var(--text-heading)">{{ onbPct }}</b> des charges générales.</div>
+      </sc-if>
+      <sc-if value="{{ onbFreq }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:13px;font-weight:600;color:var(--text-heading)">Fréquence des appels</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{ freqs }}" as="q" hint-placeholder-count="3"><button onClick="{{ q.go }}" style="height:38px;padding:0 16px;border-radius:999px;cursor:pointer;font:600 13px 'Plus Jakarta Sans';border:1.5px solid {{ q.bd }};background:{{ q.bg }};color:{{ q.fg }}">{{ q.label }}</button></sc-for></div></div>
+      </sc-if>
+      <sc-if value="{{ onbLast }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div style="border:1.5px dashed var(--border-strong);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:6px"><b style="color:var(--text-heading);font-size:15px">Importer mon dernier appel de charges</b><span style="font-size:14px;line-height:1.5">Nous vérifierons vos postes dès maintenant. PDF, photo ou raccourci iPhone.</span><div style="margin-top:6px"><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" variant="secondary" size="sm" onClick="{{ finishToImport }}" hint-size="auto,32px">Importer maintenant</x-import></div></div>
+        <sc-for list="{{ onbPrefs }}" as="p" hint-placeholder-count="2">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div style="font:600 14px 'Plus Jakarta Sans';color:var(--text-heading)">{{ p.label }}</div><div style="font-size:12px;color:var(--text-muted)">{{ p.sub }}</div></div>
+        <button onClick="{{ p.go }}" aria-label="{{ p.label }}" style="width:48px;height:28px;border-radius:99px;border:0;cursor:pointer;position:relative;flex:none;background:{{ p.bg }}"><span style="position:absolute;top:3px;left:{{ p.left }};width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button></div>
+        </sc-for>
+      </div>
+      </sc-if>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:space-between">
+      <sc-if value="{{ onbCanBack }}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" variant="ghost" onClick="{{ onbBack }}" hint-size="auto,44px">Retour</x-import></sc-if>
+      <div style="margin-left:auto"><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" size="lg" onClick="{{ onbNext }}" hint-size="auto,48px">{{ onbCta }}</x-import></div>
+    </div>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isApp }}" hint-placeholder-val="{{ true }}">
+<div class="{{ themeClass }}" style="--red-text:{{ redText }};--green-text:{{ greenText }};--amber-text:{{ amberText }};color:var(--text-body);display:flex;flex-direction:{{ shellDir }};min-height:100vh;background:var(--surface-page)">
+
+  <sc-if value="{{ isDesktop }}" hint-placeholder-val="{{ false }}">
+  <aside style="width:248px;flex:none;position:sticky;top:0;height:100vh;box-sizing:border-box;background:var(--surface-card);border-right:1px solid var(--border-subtle);padding:24px 16px;display:flex;flex-direction:column;gap:24px">
+    <div style="display:flex;align-items:center;gap:10px;padding:0 8px">
+      <div style="width:36px;height:36px;border-radius:11px;background:var(--grad-brand);display:grid;place-items:center;font:700 17px 'Space Grotesk';color:#fff">M</div>
+      <div style="font:700 18px 'Space Grotesk';letter-spacing:-.02em;color:var(--text-heading)">Mycockpit<span style="color:var(--brand)">imo</span></div>
+    </div>
+    <nav style="display:flex;flex-direction:column;gap:4px">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+      <button onClick="{{ t.go }}" style="display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border:0;border-radius:14px;cursor:pointer;font:600 14px 'Plus Jakarta Sans';text-align:left;background:{{ t.bg }};color:{{ t.fg }}" style-hover="background:var(--surface-inset)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ t.d }}"></path></svg>{{ t.label }}
+      </button>
+      </sc-for>
+    </nav>
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px">
+      <div style="background:var(--surface-inset);border-radius:14px;padding:14px;font-size:13px;line-height:1.5"><b style="color:var(--text-heading)">Raccourci iPhone</b><br>Envoyez un appel de charges depuis Photos ou Mail en un geste.</div>
+      <button onClick="{{ goProfil }}" style="display:flex;align-items:center;gap:10px;border:0;background:transparent;padding:8px;border-radius:14px;cursor:pointer;text-align:left" style-hover="background:var(--surface-inset)">
+        <div style="width:36px;height:36px;border-radius:50%;background:var(--brand-subtle);color:var(--brand);display:grid;place-items:center;font:700 13px 'Space Grotesk'">JD</div>
+        <div style="font:600 13px 'Plus Jakarta Sans';color:var(--text-heading)">Jean Dubois<div style="font-weight:500;color:var(--text-muted)">Lot A101</div></div>
+      </button>
+    </div>
+  </aside>
+  </sc-if>
+
+  <main style="flex:1;min-width:0;padding:{{ pad }};padding-bottom:{{ padBottom }};box-sizing:border-box">
+  <div style="max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:20px">
+
+    <header style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <div>
+        <sc-if value="{{ isSub }}" hint-placeholder-val="{{ false }}"><a href="#" onClick="{{ backCopro }}" style="font-size:13px;font-weight:600;display:inline-block;margin-bottom:6px">← Ma copropriété</a></sc-if>
+        <div style="font:600 11px 'Plus Jakarta Sans';letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted)">{{ eyebrow }}</div>
+        <h1 style="margin:2px 0 0;font:700 {{ h1size }} 'Space Grotesk';letter-spacing:-.02em;color:var(--text-heading)">{{ title }}</h1>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+      <button onClick="{{ toggleTheme }}" aria-label="{{ themeLabel }}" style="height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--border-strong);background:var(--surface-card);color:var(--text-heading);font:600 13px 'Plus Jakarta Sans';cursor:pointer;display:flex;align-items:center;gap:8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ themeIcon }}"></path></svg>{{ themeLabel }}</button>
+      <sc-if value="{{ isMobile }}" hint-placeholder-val="{{ true }}">
+      <button onClick="{{ goProfil }}" aria-label="Profil" style="width:40px;height:40px;border-radius:50%;border:0;background:var(--brand-subtle);color:var(--brand);font:700 13px 'Space Grotesk';cursor:pointer">JD</button>
+      </sc-if>
+      </div>
+    </header>
+
+    <!-- ACCUEIL -->
+    <sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+      <div style="grid-column:1/-1;background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:22px;box-shadow:var(--shadow-sm);display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div style="font-size:13px;color:var(--text-muted);font-weight:600">Reste à payer · T4 2026</div>
+          <div style="font:700 40px 'Space Grotesk';letter-spacing:-.02em;color:var(--text-heading)">346,62 €</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Badge" tone="warning" dot="{{ true }}" hint-size="auto,24px">Échéance dans 7 jours</x-import><span style="font-size:13px;color:var(--text-muted)">1er décembre 2026</span></div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" onClick="{{ payNow }}" hint-size="auto,40px">Payer maintenant</x-import>
+          <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" variant="secondary" onClick="{{ goPay }}" hint-size="auto,40px">Échéancier</x-import>
+        </div>
+      </div>
+
+      <div style="background:var(--danger-subtle);border:1px solid var(--red-200);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:center;gap:8px;font:700 11px 'Plus Jakarta Sans';letter-spacing:.1em;text-transform:uppercase;color:var(--red-text)"><span style="width:8px;height:8px;border-radius:50%;background:var(--brand)"></span>Écart détecté</div>
+        <div style="font:700 18px 'Space Grotesk';color:var(--text-heading)">Ascenseur bât. A : +0,89 € (+22 %)</div>
+        <div style="font-size:14px;line-height:1.55">Votre quote-part (9/1000) est au-dessus du calcul attendu. Vérifiez l'arrondi appliqué par le syndic.</div>
+        <div><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" size="sm" onClick="{{ openAlert }}" hint-size="auto,32px">Voir le détail</x-import></div>
+      </div>
+
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px">
+        <div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">Mon budget 2026</div>
+        <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.ProgressBar" value="75" tone="accent" hint-size="100%,10px"></x-import>
+        <div style="display:flex;justify-content:space-between;font-size:14px"><span><b style="color:var(--text-heading)">1 039,86 €</b> payés</span><span style="color:var(--text-muted)">sur 1 386,48 €</span></div>
+        <div style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text-muted)">Par rapport à 2025 : <b style="color:var(--red-text)">+4,7 %</b></div>
+      </div>
+
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;display:flex;gap:18px;align-items:center">
+        <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.ProgressRing" value="78" tone="accent" size="92" label="78" hint-size="92px,92px"></x-import>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">Santé de la copro</div>
+          <div style="font-size:14px;line-height:1.5">Bonne. Impayés faibles, budget maîtrisé.</div>
+          <a href="#" onClick="{{ goCopro }}" style="font-size:13px;font-weight:600">Voir le score</a>
+        </div>
+      </div>
+
+      <div style="background:var(--info-subtle);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:10px"><div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">Une question sur vos charges ?</div><div style="font-size:14px;line-height:1.55">L'assistant explique chaque écart et rédige votre message au syndic.</div><div><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" size="sm" onClick="{{ goAssist }}" hint-size="auto,32px">Demander à l'assistant</x-import></div></div>
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:12px">
+        <div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">Dernière analyse</div>
+        <div style="display:flex;justify-content:space-between;font-size:14px"><span>Postes exacts</span><b style="color:var(--text-heading)">{{ exactCount }} / {{ lineCount }}</b></div>
+        <div style="display:flex;justify-content:space-between;font-size:14px"><span>Écart total</span><b style="color:var(--text-heading)">{{ totalVar }}</b></div>
+        <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" variant="secondary" size="sm" onClick="{{ goAnalyse }}" hint-size="auto,32px">Ouvrir l'analyse</x-import>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- ANALYSE -->
+    <sc-if value="{{ isAnalyse }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+        <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:16px"><div style="font-size:12px;color:var(--text-muted);font-weight:600">Facturé</div><div style="font:700 24px 'Space Grotesk';color:var(--text-heading)">{{ totalActual }}</div></div>
+        <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:16px"><div style="font-size:12px;color:var(--text-muted);font-weight:600">Attendu (tantièmes)</div><div style="font:700 24px 'Space Grotesk';color:var(--text-heading)">{{ totalExpected }}</div></div>
+        <div style="background:var(--warning-subtle);border-radius:20px;padding:16px"><div style="font-size:12px;color:var(--text-body);font-weight:600">Écart</div><div style="font:700 24px 'Space Grotesk';color:var(--text-heading)">{{ totalVar }}</div></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <div style="display:flex;gap:8px">
+          <sc-for list="{{ filters }}" as="f" hint-placeholder-count="2">
+          <button onClick="{{ f.go }}" style="height:36px;padding:0 16px;border-radius:999px;cursor:pointer;font:600 13px 'Plus Jakarta Sans';border:1.5px solid {{ f.bd }};background:{{ f.bg }};color:{{ f.fg }}">{{ f.label }}</button>
+          </sc-for>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button onClick="{{ toggleN1 }}" style="height:36px;padding:0 14px;border-radius:999px;cursor:pointer;font:600 13px 'Plus Jakarta Sans';border:1.5px solid {{ n1bd }};background:{{ n1bg }};color:{{ n1fg }}">Comparer à 2025</button>
+          <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" variant="secondary" size="sm" onClick="{{ exportPdf }}" hint-size="auto,36px">Export AG (PDF)</x-import>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <sc-for list="{{ lines }}" as="l" hint-placeholder-count="5">
+        <div style="background:var(--surface-card);border:1.5px solid {{ l.border }};border-radius:20px;overflow:hidden">
+          <button onClick="{{ l.toggle }}" style="width:100%;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:16px 18px;border:0;background:transparent;cursor:pointer;text-align:left;font-family:inherit">
+            <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
+              <div style="font:600 15px 'Plus Jakarta Sans';color:var(--text-heading)">{{ l.name }}</div>
+              <div style="font:500 12px 'JetBrains Mono';color:var(--text-muted)">{{ l.shares }} · facturé {{ l.actual }} · attendu {{ l.expected }}</div>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+              <div style="font:700 15px 'Space Grotesk';color:{{ l.varColor }}">{{ l.varText }}</div>
+              <span style="font:600 11px 'Plus Jakarta Sans';padding:3px 10px;border-radius:999px;background:{{ l.pillBg }};color:{{ l.pillFg }}">{{ l.status }}</span>
+            </div>
+          </button>
+          <sc-if value="{{ l.open }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:0 18px 18px;display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--border-subtle);padding-top:14px">
+            <div style="font-size:14px;line-height:1.6">{{ l.why }}</div>
+            <sc-if value="{{ showN1 }}" hint-placeholder-val="{{ false }}"><div style="font:500 13px 'JetBrains Mono';color:var(--text-muted)">2025 : {{ l.prev }} → 2026 : {{ l.actual }}</div></sc-if>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" size="sm" variant="secondary" onClick="{{ l.contest }}" hint-size="auto,32px">Préparer une question au syndic</x-import>
+              <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" size="sm" variant="ghost" onClick="{{ l.ask }}" hint-size="auto,32px">Demander à l'assistant</x-import>
+            </div>
+          </div>
+          </sc-if>
+        </div>
+        </sc-for>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- IMPORTER -->
+    <sc-if value="{{ isImport }}" hint-placeholder-val="{{ false }}">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+      <div style="grid-column:1/-1;background:var(--surface-card);border:2px dashed var(--border-strong);border-radius:20px;padding:28px 20px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+        <sc-if value="{{ importIdle }}" hint-placeholder-val="{{ true }}">
+          <div style="width:56px;height:56px;border-radius:18px;background:var(--brand-subtle);color:var(--brand);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M4 17v3h16v-3"></path></svg></div>
+          <div style="font:700 18px 'Space Grotesk';color:var(--text-heading)">Importez votre appel de charges</div>
+          <div style="font-size:14px;max-width:380px;line-height:1.55">PDF, photo ou capture d'écran. Nous lisons les postes et les tantièmes pour vous.</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+            <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" onClick="{{ startImport }}" hint-size="auto,40px">Choisir un fichier</x-import>
+            <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" variant="secondary" onClick="{{ startImport }}" hint-size="auto,40px">Prendre en photo</x-import>
+          </div>
+        </sc-if>
+        <sc-if value="{{ importBusy }}" hint-placeholder-val="{{ false }}">
+          <div style="font:700 18px 'Space Grotesk';color:var(--text-heading)">{{ importLabel }}</div>
+          <div style="width:100%;max-width:360px"><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.ProgressBar" value="{{ importPct }}" hint-size="100%,10px"></x-import></div>
+          <div style="font:500 13px 'JetBrains Mono';color:var(--text-muted)">appel_charges_T4_2026.pdf</div>
+        </sc-if>
+        <sc-if value="{{ importDone }}" hint-placeholder-val="{{ false }}">
+          <div style="width:56px;height:56px;border-radius:50%;background:var(--success-subtle);color:var(--green-500);display:grid;place-items:center;font:700 26px 'Space Grotesk'">✓</div>
+          <div style="font:700 18px 'Space Grotesk';color:var(--text-heading)">Analyse terminée</div>
+          <div style="font-size:14px">{{ lineCount }} postes lus · 1 écart significatif détecté</div>
+          <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" onClick="{{ goAnalyse }}" hint-size="auto,40px">Voir l'analyse</x-import>
+        </sc-if>
+      </div>
+
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:12px">
+        <div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">Depuis votre iPhone</div>
+        <ol style="margin:0;padding-left:20px;font-size:14px;line-height:1.7"><li>Ajoutez le raccourci « Envoyer à Mycockpit »</li><li>Dans Mail, Fichiers ou Photos : Partager</li><li>Choisissez le raccourci. L'analyse démarre seule.</li></ol>
+        <div><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" variant="secondary" size="sm" onClick="{{ addShortcut }}" hint-size="auto,32px">Ajouter le raccourci</x-import></div>
+      </div>
+
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:4px">
+        <div style="font:700 16px 'Space Grotesk';color:var(--text-heading);margin-bottom:8px">Imports précédents</div>
+        <sc-for list="{{ files }}" as="f" hint-placeholder-count="3">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border-subtle)">
+          <div style="min-width:0"><div style="font:600 14px 'Plus Jakarta Sans';color:var(--text-heading);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ f.name }}</div><div style="font-size:12px;color:var(--text-muted)">{{ f.meta }}</div></div>
+          <span style="font:600 11px 'Plus Jakarta Sans';padding:3px 10px;border-radius:999px;background:var(--success-subtle);color:var(--green-text);flex:none">Analysé</span>
+        </div>
+        </sc-for>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- PAIEMENTS -->
+    <sc-if value="{{ isPay }}" hint-placeholder-val="{{ false }}">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+      <div style="grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px">
+        <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:16px"><div style="font-size:12px;color:var(--text-muted);font-weight:600">Total 2026</div><div style="font:700 22px 'Space Grotesk';color:var(--text-heading)">1 386,48 €</div></div>
+        <div style="background:var(--success-subtle);border-radius:20px;padding:16px"><div style="font-size:12px;color:var(--green-text);font-weight:600">Payé</div><div style="font:700 22px 'Space Grotesk';color:var(--green-text)">1 039,86 €</div></div>
+        <div style="background:var(--warning-subtle);border-radius:20px;padding:16px"><div style="font-size:12px;color:var(--text-body);font-weight:600">À venir</div><div style="font:700 22px 'Space Grotesk';color:var(--text-heading)">346,62 €</div></div>
+      </div>
+
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px">
+        <div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">Échéancier</div>
+        <sc-for list="{{ schedule }}" as="s" hint-placeholder-count="4">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--border-subtle)">
+          <div><div style="font:600 14px 'Plus Jakarta Sans';color:var(--text-heading)">{{ s.label }}</div><div style="font-size:12px;color:var(--text-muted)">{{ s.date }}</div></div>
+          <div style="display:flex;align-items:center;gap:12px"><b style="font:700 15px 'Space Grotesk';color:var(--text-heading)">{{ s.amount }}</b><span style="font:600 11px 'Plus Jakarta Sans';padding:3px 10px;border-radius:999px;background:{{ s.bg }};color:{{ s.fg }}">{{ s.status }}</span></div>
+        </div>
+        </sc-for>
+        <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" block="{{ true }}" onClick="{{ payNow }}" hint-size="100%,40px">Payer T4 · 346,62 €</x-import>
+      </div>
+
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">2026 vs 2025</div><div style="display:flex;gap:12px;font-size:12px"><span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--gray-300);margin-right:4px"></span>2025</span><span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--brand);margin-right:4px"></span>2026</span></div></div>
+        <div style="display:flex;align-items:flex-end;gap:16px;height:160px;padding-top:8px">
+          <sc-for list="{{ bars }}" as="b" hint-placeholder-count="4">
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end">
+            <div style="display:flex;align-items:flex-end;gap:4px;width:100%;height:100%"><div style="flex:1;border-radius:6px 6px 0 0;background:var(--gray-300);height:{{ b.h1 }}"></div><div style="flex:1;border-radius:6px 6px 0 0;background:var(--brand);height:{{ b.h2 }}"></div></div>
+            <div style="font:600 12px 'JetBrains Mono';color:var(--text-muted)">{{ b.q }}</div>
+          </div>
+          </sc-for>
+        </div>
+        <div style="font-size:13px;line-height:1.55">Vos appels ont augmenté de <b style="color:var(--red-text)">4,7 %</b> en moyenne. Rappels : <b style="color:var(--text-heading)">J-7 et J-1</b> avant chaque échéance.</div>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- COPRO -->
+    <sc-if value="{{ isCopro }}" hint-placeholder-val="{{ false }}">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+      <div style="grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+        <sc-for list="{{ hub }}" as="h" hint-placeholder-count="5">
+        <button onClick="{{ h.go }}" style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;padding:16px;display:flex;flex-direction:column;gap:6px;text-align:left;cursor:pointer;font-family:inherit" style-hover="transform:translateY(-3px);box-shadow:var(--shadow-lg)">
+          <div style="width:40px;height:40px;border-radius:12px;background:var(--brand-subtle);color:var(--brand);display:grid;place-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ h.d }}"></path></svg></div>
+          <div style="font:700 15px 'Space Grotesk';color:var(--text-heading);margin-top:4px">{{ h.label }}</div><div style="font-size:12px;line-height:1.45;color:var(--text-muted)">{{ h.sub }}</div>
+        </button>
+        </sc-for>
+      </div>
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;align-items:center;gap:18px">
+          <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.ProgressRing" value="78" tone="accent" size="104" label="78" sublabel="/100" hint-size="104px,104px"></x-import>
+          <div><div style="font:700 18px 'Space Grotesk';color:var(--text-heading)">Résidence Les Chèvrefeuilles</div><div style="font-size:14px;line-height:1.5;margin-top:4px">Score de santé calculé sur 3 critères.</div></div>
+        </div>
+        <sc-for list="{{ health }}" as="h" hint-placeholder-count="3">
+        <div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;font-size:14px"><span style="font-weight:600;color:var(--text-heading)">{{ h.label }}</span><span style="color:var(--text-muted)">{{ h.value }}</span></div><div style="height:8px;border-radius:99px;background:var(--surface-inset);overflow:hidden"><div style="height:100%;width:{{ h.pct }};border-radius:99px;background:{{ h.color }}"></div></div></div>
+        </sc-for>
+      </div>
+
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">Fonds travaux ALUR</div><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Badge" tone="success" hint-size="auto,24px">Conforme</x-import></div>
+        <div style="font:700 32px 'Space Grotesk';letter-spacing:-.02em;color:var(--text-heading)">1 240 €</div>
+        <div style="font-size:13px;color:var(--text-muted)">Votre quote-part cumulée · objectif légal 5 % du budget</div>
+        <x-import component-from-global-scope="CertflixDesignSystem_0dfe93.ProgressBar" value="62" tone="accent" hint-size="100%,10px"></x-import>
+        <div style="display:flex;justify-content:space-between;font:500 12px 'JetBrains Mono';color:var(--text-muted)"><span>62 %</span><span>objectif 2 000 €</span></div>
+      </div>
+
+      <div style="grid-column:1/-1;background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:14px">
+        <div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">Où va votre argent</div>
+        <sc-for list="{{ split }}" as="s" hint-placeholder-count="4">
+        <div style="display:grid;grid-template-columns:minmax(110px,1fr) 3fr auto;gap:12px;align-items:center;font-size:14px"><span style="font-weight:600;color:var(--text-heading)">{{ s.label }}</span><div style="height:10px;border-radius:99px;background:var(--surface-inset);overflow:hidden"><div style="height:100%;width:{{ s.pct }};background:{{ s.color }};border-radius:99px"></div></div><span style="font:600 13px 'JetBrains Mono';color:var(--text-muted)">{{ s.pct }}</span></div>
+        </sc-for>
+      </div>
+    </div>
+    </sc-if>
+
+    
+    <!-- ASSISTANT -->
+    <sc-if value="{{ isAssist }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:12px;min-height:320px">
+        <sc-for list="{{ chat }}" as="m" hint-placeholder-count="2">
+        <div style="display:flex;justify-content:{{ m.align }}"><div style="max-width:85%;padding:12px 16px;border-radius:18px;font-size:14px;line-height:1.6;white-space:pre-line;background:{{ m.bg }};color:{{ m.fg }}">{{ m.text }}
+          <sc-if value="{{ m.draft }}" hint-placeholder-val="{{ false }}"><div style="margin-top:10px;display:flex;gap:8px"><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" size="sm" onClick="{{ m.copy }}" hint-size="auto,32px">Copier</x-import><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" variant="secondary" size="sm" onClick="{{ m.copy }}" hint-size="auto,32px">Envoyer au syndic</x-import></div></sc-if></div></div>
+        </sc-for>
+        <sc-if value="{{ typing }}" hint-placeholder-val="{{ false }}"><div style="font-size:13px;color:var(--text-muted)">L'assistant écrit…</div></sc-if>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{ suggestions }}" as="s" hint-placeholder-count="3"><button onClick="{{ s.go }}" style="min-height:36px;padding:6px 14px;border-radius:999px;cursor:pointer;font:600 13px 'Plus Jakarta Sans';border:1.5px solid var(--border-strong);background:var(--surface-card);color:var(--text-body);text-align:left">{{ s.label }}</button></sc-for></div>
+      <div style="display:flex;gap:8px"><input value="{{ draft }}" onInput="{{ onDraft }}" onKeyDown="{{ onKey }}" placeholder="Posez une question sur vos charges" style="flex:1;min-width:0;height:48px;border-radius:14px;border:1.5px solid var(--border);background:var(--surface-card);color:var(--text-heading);padding:0 16px;font:500 15px 'Plus Jakarta Sans'"><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" onClick="{{ sendDraft }}" hint-size="auto,48px">Envoyer</x-import></div>
+    </div>
+    </sc-if>
+
+    <!-- DOCUMENTS -->
+    <sc-if value="{{ isDocs }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <input value="{{ docQ }}" onInput="{{ onDocQ }}" placeholder="Rechercher un document" style="height:48px;border-radius:14px;border:1.5px solid var(--border);background:var(--surface-card);color:var(--text-heading);padding:0 16px;font:500 15px 'Plus Jakarta Sans'">
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{ docCats }}" as="c" hint-placeholder-count="5"><button onClick="{{ c.go }}" style="height:36px;padding:0 16px;border-radius:999px;cursor:pointer;font:600 13px 'Plus Jakarta Sans';border:1.5px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }}">{{ c.label }}</button></sc-for></div>
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;padding:8px 20px;display:flex;flex-direction:column">
+        <sc-for list="{{ docs }}" as="d" hint-placeholder-count="5">
+        <div style="display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--border-subtle)">
+          <div style="width:42px;height:42px;border-radius:12px;flex:none;display:grid;place-items:center;font:700 13px 'Space Grotesk';background:{{ d.tint }};color:{{ d.ink }}">{{ d.tag }}</div>
+          <div style="flex:1;min-width:0"><div style="font:600 14px 'Plus Jakarta Sans';color:var(--text-heading)">{{ d.name }}</div><div style="font-size:12px;color:var(--text-muted)">{{ d.date }} · {{ d.size }}</div></div>
+          <button onClick="{{ d.toggle }}" style="height:32px;padding:0 12px;border-radius:999px;cursor:pointer;font:600 12px 'Plus Jakarta Sans';border:1.5px solid {{ d.bd }};background:{{ d.bg }};color:{{ d.fg }};flex:none">{{ d.label }}</button>
+        </div>
+        </sc-for>
+        <sc-if value="{{ noDocs }}" hint-placeholder-val="{{ false }}"><div style="padding:24px 0;text-align:center;font-size:14px">Aucun document ne correspond.</div></sc-if>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- AG -->
+    <sc-if value="{{ isAg }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="theme-dark" style="border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:14px;background:radial-gradient(400px 240px at 90% 0%,rgba(255,61,87,.28),transparent 70%),var(--surface-card);color:var(--text-body)">
+        <div style="font:600 11px 'Plus Jakarta Sans';letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted)">Prochaine assemblée générale</div>
+        <div style="font:700 28px 'Space Grotesk';letter-spacing:-.02em;color:var(--text-heading)">18 mars 2027 · 18 h 30</div>
+        <div style="font-size:14px">Salle des fêtes, 12 rue des Lilas · <b style="color:var(--text-heading)">dans 114 jours</b></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{ rsvps }}" as="r" hint-placeholder-count="3"><button onClick="{{ r.go }}" style="height:38px;padding:0 16px;border-radius:999px;cursor:pointer;font:600 13px 'Plus Jakarta Sans';border:1.5px solid {{ r.bd }};background:{{ r.bg }};color:{{ r.fg }}">{{ r.label }}</button></sc-for></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">Résolutions à voter</div><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" variant="secondary" size="sm" onClick="{{ exportPdf }}" hint-size="auto,32px">Exporter ma synthèse</x-import></div>
+      <sc-for list="{{ resos }}" as="r" hint-placeholder-count="4">
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;padding:0;overflow:hidden">
+        <button onClick="{{ r.toggle }}" style="width:100%;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:16px 18px;border:0;background:transparent;cursor:pointer;text-align:left;font-family:inherit">
+          <div style="width:32px;height:32px;border-radius:10px;background:var(--surface-inset);display:grid;place-items:center;font:700 13px 'JetBrains Mono';color:var(--text-heading)">{{ r.n }}</div>
+          <div><div style="font:600 15px 'Plus Jakarta Sans';color:var(--text-heading)">{{ r.title }}</div><div style="font-size:12px;color:var(--text-muted)">{{ r.amount }}</div></div>
+          <span style="font:600 11px 'Plus Jakarta Sans';padding:3px 10px;border-radius:999px;background:{{ r.vbg }};color:{{ r.vfg }}">{{ r.vote }}</span>
+        </button>
+        <sc-if value="{{ r.open }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:14px 18px 18px;border-top:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:12px">
+          <div style="font-size:14px;line-height:1.6">{{ r.explain }}</div>
+          <div style="background:var(--warning-subtle);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--text-heading)">Pour vous : <b>{{ r.impact }}</b></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{ r.choices }}" as="c" hint-placeholder-count="3"><button onClick="{{ c.go }}" style="height:36px;padding:0 16px;border-radius:999px;cursor:pointer;font:600 13px 'Plus Jakarta Sans';border:1.5px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }}">{{ c.label }}</button></sc-for></div>
+        </div>
+        </sc-if>
+      </div>
+      </sc-for>
+    </div>
+    </sc-if>
+
+    <!-- SIGNALEMENTS -->
+    <sc-if value="{{ isInc }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <sc-if value="{{ incClosed }}" hint-placeholder-val="{{ true }}"><div><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" onClick="{{ openInc }}" hint-size="auto,44px">Signaler un problème</x-import></div></sc-if>
+      <sc-if value="{{ incForm }}" hint-placeholder-val="{{ false }}">
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px">
+        <div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">Nouveau signalement</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{ incCats }}" as="c" hint-placeholder-count="5"><button onClick="{{ c.go }}" style="height:36px;padding:0 16px;border-radius:999px;cursor:pointer;font:600 13px 'Plus Jakarta Sans';border:1.5px solid {{ c.bd }};background:{{ c.bg }};color:{{ c.fg }}">{{ c.label }}</button></sc-for></div>
+        <input value="{{ incLoc }}" onInput="{{ onIncLoc }}" placeholder="Où ? (ex. hall bât. A, 2e étage)" style="height:46px;border-radius:14px;border:1.5px solid var(--border);background:var(--surface-inset);color:var(--text-heading);padding:0 14px;font:500 15px 'Plus Jakarta Sans'">
+        <textarea value="{{ incDesc }}" onInput="{{ onIncDesc }}" placeholder="Décrivez le problème" style="min-height:90px;border-radius:14px;border:1.5px solid var(--border);background:var(--surface-inset);color:var(--text-heading);padding:12px 14px;font:500 15px 'Plus Jakarta Sans';resize:vertical"></textarea>
+        <div style="border:1.5px dashed var(--border-strong);border-radius:14px;padding:16px;text-align:center;font-size:14px;cursor:pointer" onClick="{{ addPhoto }}">{{ photoLabel }}</div>
+        <div style="display:flex;gap:10px;justify-content:flex-end"><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" variant="ghost" size="sm" onClick="{{ closeInc }}" hint-size="auto,32px">Annuler</x-import><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" onClick="{{ sendInc }}" hint-size="auto,40px">Envoyer au syndic</x-import></div>
+      </div>
+      </sc-if>
+      <sc-for list="{{ incidents }}" as="i" hint-placeholder-count="2">
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><div style="font:600 15px 'Plus Jakarta Sans';color:var(--text-heading)">{{ i.title }}</div><div style="font-size:12px;color:var(--text-muted)">{{ i.where }} · {{ i.date }}</div></div><span style="font:600 11px 'Plus Jakarta Sans';padding:3px 10px;border-radius:999px;flex:none;background:{{ i.bg }};color:{{ i.fg }}">{{ i.status }}</span></div>
+        <div style="display:flex;gap:6px"><sc-for list="{{ i.steps }}" as="s" hint-placeholder-count="3"><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div style="height:6px;border-radius:99px;background:{{ s.bg }}"></div><div style="font-size:11px;color:var(--text-muted)">{{ s.label }}</div></div></sc-for></div>
+        <sc-if value="{{ i.link }}" hint-placeholder-val="{{ false }}"><div style="font-size:13px;background:var(--info-subtle);border-radius:12px;padding:10px 12px;color:var(--text-heading)">Lié à vos charges : <b>{{ i.link }}</b></div></sc-if>
+      </div>
+      </sc-for>
+    </div>
+    </sc-if>
+
+    <!-- TENDANCES -->
+    <sc-if value="{{ isTrend }}" hint-placeholder-val="{{ false }}">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;grid-column:1/-1;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">Vos charges annuelles</div><div style="font-size:13px">Depuis 2022 : <b style="color:var(--red-text)">+16,5 %</b> · soit 3,1 % par an</div></div>
+        <div style="display:flex;align-items:flex-end;gap:14px;height:190px">
+          <sc-for list="{{ years }}" as="y" hint-placeholder-count="5"><div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end"><div style="font:600 12px 'JetBrains Mono';color:var(--text-heading)">{{ y.value }}</div><div style="width:100%;border-radius:8px 8px 0 0;height:{{ y.h }};background:{{ y.color }}"></div><div style="font:600 12px 'JetBrains Mono';color:var(--text-muted)">{{ y.year }}</div></div></sc-for>
+        </div>
+      </div>
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px">
+        <div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">Évolution par poste 2025 → 2026</div>
+        <sc-for list="{{ evo }}" as="e" hint-placeholder-count="5"><div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;padding-top:10px;border-top:1px solid var(--border-subtle)"><span style="color:var(--text-heading);font-weight:600">{{ e.name }}</span><b style="font-family:'JetBrains Mono';color:{{ e.color }}">{{ e.delta }}</b></div></sc-for>
+      </div>
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:16px">
+        <div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">Copropriétés similaires</div>
+        <div style="font-size:14px;line-height:1.55">Immeubles de 50 à 150 lots avec ascenseur et piscine, en Rhône-Alpes. Données anonymisées.</div>
+        <div style="position:relative;height:56px;margin-top:8px">
+          <div style="position:absolute;left:0;right:0;top:24px;height:10px;border-radius:99px;background:linear-gradient(90deg,var(--green-300),var(--amber-300),var(--red-400))"></div>
+          <div style="position:absolute;left:46%;top:14px;width:3px;height:30px;background:var(--text-heading);border-radius:2px"></div><div style="position:absolute;left:46%;top:46px;transform:translateX(-50%);font:600 11px 'JetBrains Mono';color:var(--text-muted);white-space:nowrap">médiane 22,1</div>
+          <div style="position:absolute;left:58%;top:0;transform:translateX(-50%);font:700 12px 'JetBrains Mono';color:var(--red-text);white-space:nowrap">vous 24,3</div><div style="position:absolute;left:58%;top:18px;width:18px;height:18px;border-radius:50%;background:var(--surface-card);border:4px solid var(--brand);transform:translateX(-50%);margin-top:1px"></div>
+        </div>
+        <div style="font-size:13px;color:var(--text-muted)">€ par m² et par an. Vous êtes 10 % au-dessus de la médiane, principalement à cause de l'ascenseur.</div>
+      </div>
+    </div>
+    </sc-if>
+
+    <!-- PROFIL -->
+    <sc-if value="{{ isProfil }}" hint-placeholder-val="{{ false }}">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;gap:14px"><div style="width:56px;height:56px;border-radius:50%;background:var(--brand-subtle);color:var(--brand);display:grid;place-items:center;font:700 20px 'Space Grotesk'">JD</div><div><div style="font:700 18px 'Space Grotesk';color:var(--text-heading)">Jean Dubois</div><div style="font-size:14px;color:var(--text-muted)">jean.dubois@example.com</div></div></div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:10px 16px;font-size:14px"><span style="color:var(--text-muted)">Lot</span><b style="color:var(--text-heading)">A101 · 114/2422</b><span style="color:var(--text-muted)">Langue</span><b style="color:var(--text-heading)">Français</b><span style="color:var(--text-muted)">Fuseau</span><b style="color:var(--text-heading)">Europe/Paris</b></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" variant="secondary" size="sm" onClick="{{ exportPdf }}" hint-size="auto,32px">Télécharger mes données</x-import><x-import component-from-global-scope="CertflixDesignSystem_0dfe93.Button" variant="ghost" size="sm" onClick="{{ logout }}" hint-size="auto,32px">Se déconnecter</x-import></div>
+      </div>
+      <div style="background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:16px">
+        <div style="font:700 16px 'Space Grotesk';color:var(--text-heading)">Notifications</div>
+        <sc-for list="{{ prefs }}" as="p" hint-placeholder-count="3">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div style="font:600 14px 'Plus Jakarta Sans';color:var(--text-heading)">{{ p.label }}</div><div style="font-size:12px;color:var(--text-muted)">{{ p.sub }}</div></div>
+        <button onClick="{{ p.go }}" aria-label="{{ p.label }}" style="width:48px;height:28px;border-radius:99px;border:0;cursor:pointer;position:relative;flex:none;background:{{ p.bg }}"><span style="position:absolute;top:3px;left:{{ p.left }};width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button></div>
+        </sc-for>
+      </div>
+    </div>
+    </sc-if>
+
+  </div>
+  </main>
+
+  <sc-if value="{{ isMobile }}" hint-placeholder-val="{{ true }}">
+  <nav style="position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface-card);backdrop-filter:blur(12px);border-top:1px solid var(--border-subtle);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px 18px">
+    <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+    <button onClick="{{ t.go }}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;border:0;background:transparent;cursor:pointer;font:600 10px 'Plus Jakarta Sans';color:{{ t.fg }}">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ t.d }}"></path></svg>{{ t.label }}
+    </button>
+    </sc-for>
+  </nav>
+  </sc-if>
+
+  <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+  <div style="position:fixed;left:50%;transform:translateX(-50%);bottom:{{ toastBottom }};z-index:50;background:var(--gray-900);color:#fff;padding:12px 18px;border-radius:14px;font:600 14px 'Plus Jakarta Sans';box-shadow:var(--shadow-lg);max-width:calc(100vw - 32px)">{{ toast }}</div>
+  </sc-if>
+</div>
+</sc-if>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = { chat: [{ me: false, text: "Bonjour Jean. J'ai relu votre appel T4 : 1 poste est exact, 6 présentent un écart, dont 1 significatif. Que voulez-vous comprendre ?" }], draft: "", typing: false, docQ: "", docCat: "Tous", offline: { 0: true }, rsvp: "Présent", votes: {}, resOpen: 1, incForm: false, incCat: "Ascenseur", incLoc: "", incDesc: "", photo: false,
+    incidents: [{ title: "Ascenseur bloqué à l'étage 3", where: "Bât. A", date: "2 nov. 2026", step: 1, link: "Ascenseur bât. A" }, { title: "Ampoule hors service, parking", where: "Parking -1", date: "14 oct. 2026", step: 2, link: "" }], onb: { step: 0, copro: 'Résidence Les Chèvrefeuilles', addr: '12 rue des Lilas, 69003 Lyon', syndic: 'Foncia Lyon', lot: 'A101', shares: '114', total: '2422', freq: 'Trimestrielle', amount: '346,62', rappels: true, ecarts: true }, dark: false, screen: 'login', w: typeof window !== 'undefined' ? window.innerWidth : 1200, filter: 'all', open: 1, n1: false, step: 0, pct: 0, toast: '', prefs: { rappels: true, ecarts: true, ag: false } };
+  componentDidMount() {
+    this.onR = () => this.setState({ w: window.innerWidth });
+    window.addEventListener('resize', this.onR);
+    if (localStorage.getItem('mci_dark') === '1') this.setState({ dark: true });
+    const s = localStorage.getItem('mci_screen'); if (s && s !== 'login') this.setState({ screen: s });
+  }
+  componentWillUnmount() { window.removeEventListener('resize', this.onR); clearTimeout(this.tt); clearInterval(this.ti); }
+  go = (s) => { localStorage.setItem('mci_screen', s); this.setState({ screen: s }); window.scrollTo(0, 0); };
+  say = (m) => { this.setState({ toast: m }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 2600); };
+  eur = (n) => n.toFixed(2).replace('.', ',') + ' €';
+  reply(q) {
+    const t = q.toLowerCase();
+    if (t.includes("syndic") || t.includes("rédige") || t.includes("message")) return { text: "Madame, Monsieur,\n\nJe constate sur l'appel de charges T4 2026 un écart de 0,89 € sur le poste « Ascenseur bât. A » (9/1000 : 5,00 € facturés pour 4,11 € attendus). Pourriez-vous me transmettre le détail de la clé de répartition appliquée ?\n\nCordialement,\nJean Dubois, lot A101", draft: true };
+    if (t.includes("ascenseur")) return { text: "Votre quote-part est de 5,00 €, alors que 9/1000 donne 4,11 €. L'écart de 0,89 € (22 %) vient probablement d'un arrondi sur la clé de répartition. Il est faible, mais il se répète depuis le T3. Je peux rédiger un message au syndic." };
+    if (t.includes("fonds") || t.includes("travaux")) return { text: "Votre fonds travaux ALUR est à 200,01 € pour 200,00 € attendus : conforme. Cumulé : 1 240 €, soit 62 % de l'objectif légal." };
+    return { text: "Je peux expliquer un poste, rédiger un message au syndic ou comparer avec 2025. Essayez l'une des suggestions ci-dessous." };
+  }
+  ask = (q) => {
+    if (!q.trim()) return;
+    this.setState(s => ({ chat: [...s.chat, { me: true, text: q }], draft: "", typing: true }));
+    setTimeout(() => this.setState(s => ({ typing: false, chat: [...s.chat, { me: false, ...this.reply(q) }] })), 800);
+  };
+  newVals() {
+    const st = this.state, scr = st.screen;
+    const eur = this.eur, sh = parseFloat(st.onb.shares) / parseFloat(st.onb.total) || 114 / 2422;
+    const pill = (on, label, go) => ({ label, go, bg: on ? "var(--text-heading)" : "transparent", fg: on ? "var(--surface-card)" : "var(--text-body)", bd: on ? "var(--text-heading)" : "var(--border-strong)" });
+    const cats = ["Tous", "AG", "Contrats", "Diagnostics", "Règlement", "Appels"];
+    const D = [["PV assemblée générale 2026", "AG", "12 mars 2026", "1,2 Mo"], ["Budget prévisionnel 2026", "AG", "12 mars 2026", "340 Ko"], ["Règlement de copropriété", "Règlement", "2 mai 2011", "4,8 Mo"], ["Contrat de maintenance ascenseur", "Contrats", "1 janv. 2025", "890 Ko"], ["Contrat d'entretien piscine", "Contrats", "1 avr. 2024", "610 Ko"], ["Diagnostic technique global", "Diagnostics", "9 sept. 2023", "6,1 Mo"], ["Appel de charges T3 2026", "Appels", "12 oct. 2026", "2,4 Mo"], ["Carnet d'entretien", "Diagnostics", "4 juin 2022", "2,0 Mo"]];
+    const tone = { AG: ["var(--info-subtle)", "var(--blue-300)"], Contrats: ["var(--warning-subtle)", "var(--amber-text)"], Diagnostics: ["var(--success-subtle)", "var(--green-text)"], "Règlement": ["var(--brand-subtle)", "var(--red-text)"], Appels: ["var(--surface-inset)", "var(--text-heading)"] };
+    const docs = D.map((d, i) => ({ d, i })).filter(x => (st.docCat === "Tous" || x.d[1] === st.docCat) && x.d[0].toLowerCase().includes(st.docQ.toLowerCase())).map(({ d, i }) => { const off = !!st.offline[i]; return { name: d[0], date: d[2], size: d[3], tag: d[1] === "Règlement" ? "RC" : d[1].slice(0, 2).toUpperCase(), tint: tone[d[1]][0], ink: tone[d[1]][1], label: off ? "Hors ligne ✓" : "Télécharger", bg: off ? "var(--success-subtle)" : "transparent", fg: off ? "var(--green-text)" : "var(--text-body)", bd: off ? "var(--green-300)" : "var(--border-strong)", toggle: () => { this.setState({ offline: { ...st.offline, [i]: !off } }); this.say(off ? "Retiré du mode hors ligne" : "Disponible hors ligne"); } }; });
+    const R = [["Approbation des comptes 2026", "Vote à la majorité simple", "Vous validez les dépenses de l'exercice. Les écarts relevés dans vos analyses (2,98 € sur ce trimestre) sont mineurs.", "Aucun coût supplémentaire", 0], ["Budget prévisionnel 2027 : 118 400 €", "+3,2 % vs 2026", "Le budget fixe vos appels trimestriels de 2027. La hausse vient surtout de l'ascenseur et de l'énergie.", "environ +" + eur(1386.48 * 0.032) + " par an", 0], ["Ravalement de la façade bât. A", "82 000 € · majorité absolue", "Travaux votés en une fois, appelés ensuite par fractions. Vérifiez les devis comparés avant de voter.", "votre quote-part : " + eur(82000 * sh) + ", étalée sur 8 appels de " + eur(82000 * sh / 8), 0], ["Provision remplacement ascenseur", "24 000 € · majorité absolue", "Anticipe le remplacement du matériel, âgé de 22 ans. Évite un appel exceptionnel brutal plus tard.", "votre quote-part : " + eur(24000 * sh), 0]];
+    const resos = R.map((r, i) => { const v = st.votes[i] || ""; const vm = { Pour: ["var(--success-subtle)", "var(--green-text)"], Contre: ["var(--danger-subtle)", "var(--red-text)"], Abstention: ["var(--surface-inset)", "var(--text-body)"] }[v] || ["var(--surface-inset)", "var(--text-muted)"]; return { n: i + 1, title: r[0], amount: r[1], explain: r[2], impact: r[3], open: st.resOpen === i, vote: v || "À décider", vbg: vm[0], vfg: vm[1], toggle: () => this.setState({ resOpen: st.resOpen === i ? -1 : i }), choices: ["Pour", "Contre", "Abstention"].map(c => pill(v === c, c, () => this.setState({ votes: { ...st.votes, [i]: c } }))) }; });
+    const stepsL = ["Envoyé", "Pris en charge", "Résolu"];
+    const incidents = st.incidents.map(i => { const done = i.step >= 2; return { title: i.title, where: i.where, date: i.date, link: i.link, status: stepsL[i.step], bg: done ? "var(--success-subtle)" : "var(--warning-subtle)", fg: done ? "var(--green-text)" : "var(--amber-text)", steps: stepsL.map((s, k) => ({ label: s, bg: k <= i.step ? (done ? "var(--green-300)" : "var(--amber-400)") : "var(--border)" })) }; });
+    const Y = [["2022", 1190], ["2023", 1248], ["2024", 1302], ["2025", 1340], ["2026", 1386]];
+    const subs = ["copro", "assist", "docs", "ag", "inc", "trend"];
+    const hubItems = [["assist", "Assistant", "Comprenez un écart, rédigez au syndic", "M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"], ["docs", "Documents", "PV, contrats, règlement, hors ligne", "M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8zM14 3v5h5"], ["ag", "Assemblée générale", "Résolutions, impact, votre vote", "M3 5h18M3 12h18M3 19h18"], ["inc", "Signalements", "Un problème ? Photo et suivi", "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"], ["trend", "Tendances", "Vos charges depuis 2022", "M3 17l6-6 4 4 8-8M15 7h6v6"]];
+    return {
+      isAssist: scr === "assist", isDocs: scr === "docs", isAg: scr === "ag", isInc: scr === "inc", isTrend: scr === "trend", isSub: ["assist", "docs", "ag", "inc", "trend"].includes(scr),
+      backCopro: (e) => { e && e.preventDefault && e.preventDefault(); this.go("copro"); }, goAssist: () => this.go("assist"),
+      hub: hubItems.map(h => ({ label: h[1], sub: h[2], d: h[3], go: () => this.go(h[0]) })),
+      chat: st.chat.map(m => ({ text: m.text, draft: !!m.draft, align: m.me ? "flex-end" : "flex-start", bg: m.me ? "var(--brand)" : "var(--surface-inset)", fg: m.me ? "#fff" : "var(--text-heading)", copy: () => { try { navigator.clipboard.writeText(m.text); } catch (e) {} this.say("Message copié"); } })),
+      typing: st.typing, draft: st.draft, onDraft: (e) => this.setState({ draft: e.target.value }), onKey: (e) => { if (e.key === "Enter") this.ask(st.draft); }, sendDraft: () => this.ask(st.draft),
+      suggestions: ["Pourquoi +0,89 € sur l'ascenseur ?", "Rédige un message au syndic", "Mon fonds travaux est-il normal ?"].map(q => ({ label: q, go: () => this.ask(q) })),
+      docQ: st.docQ, onDocQ: (e) => this.setState({ docQ: e.target.value }), docCats: cats.map(c => pill(st.docCat === c, c, () => this.setState({ docCat: c }))), docs, noDocs: docs.length === 0,
+      rsvps: ["Présent", "Procuration", "Absent"].map(r => { const on = st.rsvp === r; return { label: r, go: () => { this.setState({ rsvp: r }); this.say("Réponse enregistrée : " + r.toLowerCase()); }, bg: on ? "var(--brand)" : "transparent", fg: on ? "#fff" : "var(--text-heading)", bd: on ? "var(--brand)" : "var(--border-strong)" }; }), resos,
+      incClosed: !st.incForm, incForm: st.incForm, openInc: () => this.setState({ incForm: true }), closeInc: () => this.setState({ incForm: false }),
+      incCats: ["Ascenseur", "Fuite", "Éclairage", "Parties communes", "Autre"].map(c => pill(st.incCat === c, c, () => this.setState({ incCat: c }))),
+      incLoc: st.incLoc, incDesc: st.incDesc, onIncLoc: (e) => this.setState({ incLoc: e.target.value }), onIncDesc: (e) => this.setState({ incDesc: e.target.value }),
+      photoLabel: st.photo ? "✓ 1 photo ajoutée" : "Ajouter une photo", addPhoto: () => this.setState({ photo: true }),
+      sendInc: () => { this.setState({ incForm: false, photo: false, incLoc: "", incDesc: "", incidents: [{ title: st.incCat + (st.incDesc ? " : " + st.incDesc.slice(0, 40) : ""), where: st.incLoc || "Parties communes", date: "24 nov. 2026", step: 0, link: st.incCat === "Ascenseur" ? "Ascenseur bât. A" : "" }, ...st.incidents] }); this.say("Signalement envoyé au syndic"); },
+      incidents,
+      years: Y.map((y, i) => ({ year: y[0], value: y[1].toLocaleString("fr-FR") + " €", h: ((y[1] - 900) / 520 * 100) + "%", color: i === 4 ? "var(--brand)" : "var(--gray-300)" })),
+      evo: [["Ascenseur bât. A", 5.00 - 4.60], ["Bâtiment A (Chèvrefeuille)", 28 - 27.10], ["Charges générales", 30 - 28.20], ["Fonds travaux ALUR", 200 - 190], ["Autres postes", 0.35 + 0.7]].map(e => ({ name: e[0], delta: "+" + eur(e[1]), color: e[1] > 5 ? "var(--red-text)" : "var(--text-body)" }))
+    };
+  }
+  setO = (k, v) => this.setState(s => ({ onb: { ...s.onb, [k]: v } }));
+  onbVals() {
+    const o = this.state.onb, n = o.step, set = this.setO;
+    const fld = (label, k, ph, hint) => ({ label, value: o[k], ph, hint: hint || '', onInput: (e) => set(k, e.target.value) });
+    const S = [
+      ['Copropriété', 'Où habitez-vous ?', 'Ces informations personnalisent vos analyses et vos exports pour l\'assemblée générale.', [fld('Nom de la copropriété', 'copro', 'Résidence…'), fld('Adresse', 'addr', 'Numéro, rue, ville'), fld('Syndic', 'syndic', 'Nom du syndic', 'Optionnel')]],
+      ['Mon lot', 'Quel est votre lot ?', 'Vos tantièmes servent à recalculer chaque quote-part. Ils figurent sur votre appel de charges.', [fld('Numéro de lot', 'lot', 'A101'), fld('Tantièmes du lot', 'shares', '114', 'Exemple : 114 sur 2 422'), fld('Total des tantièmes', 'total', '2422')]],
+      ['Charges', 'Vos appels de charges', 'Pour suivre votre budget et vous rappeler les échéances.', [fld('Montant d\'un appel (€)', 'amount', '346,62', 'Vous pourrez l\'ajuster après import')]],
+      ['Démarrage', 'Tout est prêt', 'Importez votre dernier appel pour lancer une première analyse, ou explorez d\'abord.', []]
+    ];
+    const s = S[n], sh = parseFloat(o.shares) / parseFloat(o.total);
+    const fr = ['Mensuelle', 'Trimestrielle', 'Semestrielle'];
+    const pr = (k, label, sub) => ({ label, sub, bg: o[k] ? 'var(--green-400)' : 'var(--gray-300)', left: o[k] ? '23px' : '3px', go: () => set(k, !o[k]) });
+    const done = (msg, to) => { this.go(to); this.say(msg); };
+    return {
+      onbN: n + 1, onbStepName: s[0], onbTitle: s[1], onbSub: s[2], onbFields: s[3],
+      onbDots: S.map((x, i) => ({ bg: i <= n ? 'var(--brand)' : 'var(--border)' })),
+      onbShares: n === 1 && sh > 0 && sh < 1, onbPct: isFinite(sh) ? (sh * 100).toFixed(2).replace('.', ',') + ' %' : '',
+      onbFreq: n === 2, freqs: fr.map(q => { const on = o.freq === q; return { label: q, go: () => set('freq', q), bg: on ? 'var(--text-heading)' : 'transparent', fg: on ? 'var(--surface-card)' : 'var(--text-body)', bd: on ? 'var(--text-heading)' : 'var(--border-strong)' }; }),
+      onbLast: n === 3, onbPrefs: [pr('rappels', 'Rappels d\'échéance', 'J-7 et J-1'), pr('ecarts', 'Alertes d\'écart anormal', 'Dès qu\'un poste dépasse 1 €')],
+      onbCanBack: n > 0, onbCta: n === 3 ? 'Ouvrir mon cockpit' : 'Continuer',
+      onbBack: () => set('step', n - 1),
+      onbNext: () => { if (n < 3) set('step', n + 1); else done('Bienvenue ' + 'Jean. Votre cockpit est prêt.', 'home'); },
+      skipOnb: (e) => { e && e.preventDefault && e.preventDefault(); this.go('home'); },
+      finishToImport: () => this.go('import'),
+      startOnb: () => { this.setO('step', 0); this.setState({ screen: 'onboard' }); }
+    };
+  }
+  renderVals() {
+    const st = this.state, d = st.w >= 900, scr = st.screen;
+    const raw = [
+      ['Ascenseur bât. A', '9/1000', 5.00, 4.11, 4.60, "Votre quote-part dépasse le calcul de 22 %. Un arrondi appliqué sur la clé « ascenseur » est la cause la plus probable. Demandez le détail de répartition au syndic."],
+      ['Bâtiment A (Chèvrefeuille)', '61/1000', 28.00, 27.88, 27.10, "Écart de 12 centimes, cohérent avec un arrondi de facturation."],
+      ['Charges générales', '114/2422', 30.00, 29.42, 28.20, "Écart mineur. Il reste sous le seuil d'alerte de 1 €."],
+      ['Piscine', '11/2422', 3.00, 2.84, 2.84, "Écart mineur, probablement arrondi."],
+      ['Portail commun', '11/10000', 20.00, 19.30, 19.30, "70 centimes d'écart sur un poste faible : à surveiller si l'écart se répète au prochain appel."],
+      ['Fonds travaux ALUR', '114/10000', 200.00, 200.01, 190.00, "Calcul exact au centime près."],
+      ['Porte de garage bât. A', '3/218', 32.00, 31.65, 31.65, "Écart de 35 centimes, arrondi de facturation."]
+    ];
+    const L = raw.map((r, i) => { const v = Math.round((r[2] - r[3]) * 100) / 100, a = Math.abs(v); const k = a < 0.05 ? 'exact' : a < 0.5 ? 'minor' : 'big'; return { i, name: r[0], shares: r[1], a: r[2], e: r[3], p: r[4], v, k, why: r[5] }; });
+    const ta = L.reduce((s, l) => s + l.a, 0), te = L.reduce((s, l) => s + l.e, 0);
+    const vis = L.filter(l => st.filter === 'all' || l.k !== 'exact');
+    const sty = { exact: ['Exact', 'var(--success-subtle)', 'var(--green-text)', 'var(--green-text)'], minor: ['Écart mineur', 'var(--warning-subtle)', 'var(--amber-text)', 'var(--amber-text)'], big: ['Écart significatif', 'var(--danger-subtle)', 'var(--red-text)', 'var(--red-text)'] };
+    const lines = vis.map(l => { const s = sty[l.k]; return { name: l.name, shares: l.shares, actual: this.eur(l.a), expected: this.eur(l.e), prev: this.eur(l.p), varText: (l.v > 0 ? '+' : '') + this.eur(l.v), varColor: s[3], status: s[0], pillBg: s[1], pillFg: s[2], why: l.why, open: st.open === l.i, border: st.open === l.i ? 'var(--border-strong)' : 'var(--border-subtle)', toggle: () => this.setState({ open: st.open === l.i ? -1 : l.i }), contest: () => this.say('Brouillon de question ajouté à votre export AG'), ask: () => { this.go('assist'); this.ask('Pourquoi un écart sur ' + l.name + ' ?'); } }; });
+    const tabDef = [['home', 'Accueil', 'M3 11l9-8 9 8v10a1 1 0 01-1 1h-5v-7H9v7H4a1 1 0 01-1-1z'], ['analyse', 'Analyse', 'M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-4.3-4.3'], ['import', 'Importer', 'M12 3v12M7 8l5-5 5 5M4 17v3h16v-3'], ['pay', 'Paiements', 'M3 7h16a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 7l2-3h12M16 14h2'], ['copro', 'Copro', 'M4 21V4a1 1 0 011-1h9a1 1 0 011 1v17M15 9h4a1 1 0 011 1v11M2 21h20M8 7h3M8 11h3M8 15h3']];
+    const tabs = tabDef.map(t => { const on = scr === t[0] || (t[0] === 'copro' && ['assist', 'docs', 'ag', 'inc', 'trend'].includes(scr)); return { label: t[1], d: t[2], go: () => this.go(t[0]), fg: on ? 'var(--brand)' : 'var(--text-muted)', bg: on ? 'var(--brand-subtle)' : 'transparent' }; });
+    if (d) tabs.forEach(t => { if (t.bg !== 'transparent') t.fg = 'var(--red-text)'; else t.fg = 'var(--text-body)'; });
+    const T = { home: ['Bonjour Jean', 'Lot A101 · T4 2026'], analyse: ['Analyse des charges', 'Appel T4 2026'], import: ['Importer', 'Appel de charges'], pay: ['Paiements', 'Exercice 2026'], copro: ['Ma copropriété', 'Résidence Les Chèvrefeuilles'], profil: ['Profil', 'Compte'], assist: ['Assistant', 'Vos charges, expliquées'], docs: ['Documents', 'Coffre-fort de la copro'], ag: ['Assemblée générale', 'Préparez votre vote'], inc: ['Signalements', 'Problèmes dans l\'immeuble'], trend: ['Tendances', 'Charges depuis 2022'] }[scr] || ['', ''];
+    const q = ['T1', 'T2', 'T3', 'T4'], p25 = [331, 331, 338, 340];
+    const fl = [['all', 'Tous les postes'], ['gap', 'Écarts seulement']];
+    const imp = st.step;
+    const pr = (k, label, sub) => ({ label, sub, bg: st.prefs[k] ? 'var(--green-400)' : 'var(--gray-300)', left: st.prefs[k] ? '23px' : '3px', go: () => this.setState({ prefs: { ...st.prefs, [k]: !st.prefs[k] } }) });
+    return {
+      themeClass: st.dark ? 'theme-dark' : 'theme-light', redText: st.dark ? 'var(--red-300)' : 'var(--red-600)', greenText: st.dark ? 'var(--green-300)' : 'var(--green-600)', amberText: st.dark ? 'var(--amber-300)' : '#8a5a00',
+      themeLabel: st.dark ? 'Clair' : 'Sombre', themeIcon: st.dark ? 'M12 3v2M12 19v2M5 5l1.5 1.5M17.5 17.5L19 19M3 12h2M19 12h2M5 19l1.5-1.5M17.5 6.5L19 5M12 8a4 4 0 100 8 4 4 0 000-8z' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z',
+      toggleTheme: () => { localStorage.setItem('mci_dark', st.dark ? '0' : '1'); this.setState({ dark: !st.dark }); },
+      isLogin: scr === 'login', isOnboard: scr === 'onboard', isApp: scr !== 'login' && scr !== 'onboard', ...this.onbVals(), ...this.newVals(), isDesktop: d, isMobile: !d,
+      shellDir: d ? 'row' : 'column', pad: d ? '40px' : '20px 16px', padBottom: d ? '40px' : '110px', h1size: d ? '32px' : '26px', toastBottom: d ? '32px' : '100px',
+      eyebrow: T[1], title: T[0], tabs,
+      isHome: scr === 'home', isAnalyse: scr === 'analyse', isImport: scr === 'import', isPay: scr === 'pay', isCopro: scr === 'copro', isProfil: scr === 'profil',
+      goHome: () => this.go('home'), goPay: () => this.go('pay'), goCopro: (e) => { e && e.preventDefault && e.preventDefault(); this.go('copro'); }, goAnalyse: () => this.go('analyse'), goProfil: () => this.go('profil'),
+      logout: () => this.go('login'),
+      openAlert: () => { this.setState({ open: 0, filter: 'all' }); this.go('analyse'); },
+      payNow: () => this.say('Paiement de 346,62 € : redirection vers votre banque…'),
+      exportPdf: () => this.say('Export PDF préparé pour l\'assemblée générale'),
+      addShortcut: () => this.say('Raccourci ajouté à votre iPhone'),
+      lines, lineCount: L.length, exactCount: L.filter(l => l.k === 'exact').length,
+      totalActual: this.eur(ta), totalExpected: this.eur(te), totalVar: '+' + this.eur(ta - te),
+      filters: fl.map(f => { const on = st.filter === f[0]; return { label: f[1], go: () => this.setState({ filter: f[0] }), bg: on ? 'var(--text-heading)' : 'transparent', fg: on ? 'var(--surface-card)' : 'var(--text-body)', bd: on ? 'var(--text-heading)' : 'var(--border-strong)' }; }),
+      showN1: st.n1, toggleN1: () => this.setState({ n1: !st.n1 }), n1bg: st.n1 ? 'var(--brand-subtle)' : 'transparent', n1fg: st.n1 ? 'var(--red-text)' : 'var(--text-body)', n1bd: st.n1 ? 'var(--brand)' : 'var(--border-strong)',
+      importIdle: imp === 0, importBusy: imp === 1 || imp === 2, importDone: imp === 3, importPct: st.pct, importLabel: imp === 1 ? 'Envoi du fichier…' : 'Lecture des tantièmes…',
+      startImport: () => { this.setState({ step: 1, pct: 5 }); clearInterval(this.ti); this.ti = setInterval(() => { const p = this.state.pct + 9; if (p >= 100) { clearInterval(this.ti); this.setState({ step: 3, pct: 100 }); } else this.setState({ pct: p, step: p > 45 ? 2 : 1 }); }, 220); },
+      files: [{ name: 'appel_charges_T3_2026.pdf', meta: '12 oct. 2026 · 2,4 Mo' }, { name: 'IMG_4821.heic (photo)', meta: '3 juil. 2026 · 3,1 Mo' }, { name: 'appel_charges_T1_2026.pdf', meta: '8 janv. 2026 · 956 Ko' }],
+      schedule: [['T1 2026', '1er janv.', 'Payé'], ['T2 2026', '1er avr.', 'Payé'], ['T3 2026', '1er juil.', 'Payé'], ['T4 2026', '1er déc.', 'À payer']].map(s => { const ok = s[2] === 'Payé'; return { label: s[0], date: s[1], amount: '346,62 €', status: s[2], bg: ok ? 'var(--success-subtle)' : 'var(--warning-subtle)', fg: ok ? 'var(--green-text)' : 'var(--amber-text)' }; }),
+      bars: q.map((x, i) => ({ q: x, h1: (p25[i] / 360 * 100) + '%', h2: (346.62 / 360 * 100) + '%' })),
+      health: [{ label: 'Impayés', value: '4 % des charges', pct: '92%', color: 'var(--green-400)' }, { label: 'Budget exécuté', value: '92 %', pct: '92%', color: 'var(--green-400)' }, { label: 'Fonds travaux', value: '62 % de l\'objectif', pct: '62%', color: 'var(--amber-400)' }],
+      split: [{ label: 'Charges générales', pct: '38%', color: 'var(--red-400)' }, { label: 'Fonds travaux', pct: '15%', color: 'var(--green-300)' }, { label: 'Ascenseur', pct: '22%', color: 'var(--blue-300)' }, { label: 'Autres', pct: '25%', color: 'var(--gray-300)' }],
+      prefs: [pr('rappels', 'Rappels d\'échéance', 'J-7 et J-1 avant chaque appel'), pr('ecarts', 'Alertes d\'écart anormal', 'Dès qu\'un poste dépasse 1 €'), pr('ag', 'Rappel assemblée générale', 'Avec votre synthèse prête à exporter')],
+      toast: st.toast
+    };
+  }
+}
+</script>
+</body>
+</html>
+

@@ -1,0 +1,164 @@
+# Mycockpitimo 2.0 — choix techniques et avancement
+
+> Dernière mise à jour : 25/11/2026 (lecture des appels de fonds, multi-lots, relevé de compte)
+> Source des maquettes : projet Claude Design « Mycockpitimo » (`Mycockpitimo.dc.html` + design system Certflix). Une copie décodée est dans `design/` pour référence.
+
+## 1. Objectif
+
+Mettre en œuvre les maquettes Mycockpitimo (vérification des charges de copropriété au tantième près) sur trois cibles avec **un seul code** :
+
+| Cible | Comment |
+|---|---|
+| Web | Build Vite statique, hébergeable n'importe où (sous-dossier compris, `base: './'`) |
+| Mobile (raccourci iPhone) | PWA : manifeste, icône `apple-touch-icon`, `apple-mobile-web-app-capable`, service worker (démarrage hors ligne). « Partager › Sur l'écran d'accueil » dans Safari |
+| Desktop | Electron charge le même build (`dist/index.html`) ; export PDF natif via IPC |
+
+## 2. Choix techniques
+
+| Sujet | Choix | Pourquoi |
+|---|---|---|
+| Front | **React 18 + TypeScript + Vite 6** | Demandé (React) ; Vite = build rapide, sortie statique compatible web/PWA/Electron |
+| Routage | **HashRouter** (react-router 6, flags v7 activés) | Seul mode qui marche à l'identique sur hébergement statique, web app iOS et `file://` d'Electron |
+| Données côté client | **TanStack Query** | Cache, invalidation après mutation, états chargement/erreur |
+| Backend | **Supabase** (Auth email/mot de passe, Postgres + RLS, Storage, Edge Functions) | Demandé ; RLS = sécurité au niveau des lignes sans API maison |
+| Abstraction données | Interface `Repository` avec 2 implémentations : `SupabaseRepository` et `DemoRepository` (localStorage, données de la maquette) | L'app tourne **sans backend** (démo, dev, e2e déterministes). Bascule automatique : pas de `VITE_SUPABASE_URL` ⇒ mode démo |
+| Styles | CSS natif + **tokens du design system** copiés dans `src/styles/tokens/` ; composants DS (Button, Badge, ProgressBar, ProgressRing) portés en React dans `src/ui/primitives.tsx` | Fidélité à la maquette sans dépendre du bundle global `window.CertflixDesignSystem` |
+| Polices | `@fontsource` (auto-hébergées) au lieu de Google Fonts | Fonctionne hors ligne (PWA, Electron) et compatible CSP stricte |
+| Logique métier | Fonctions pures dans `src/domain/` (quote-parts, écarts, échéancier, santé, tendances, assistant) | Testables unitairement, partagées par tous les écrans |
+| Lecture des appels de fonds | **pdfjs-dist** (build legacy, chargé à la demande) extrait le texte positionné **sur l'appareil**, puis un parseur par logiciel de syndic (`src/domain/import/timci.ts`) lit l'en-tête, les lots, les postes, les totaux et le relevé de compte. Écran de relecture avec contrôles arithmétiques avant enregistrement | Gratuit, hors ligne, aucune donnée envoyée à un tiers ; déterministe et testable. Repli serveur (OCR / LLM) prévu pour les photos et les formats inconnus |
+| Desktop | **Electron 45**, `contextIsolation`, `sandbox`, preload minimal (`window.mycockpit`) ; liens externes ouverts dans le navigateur | Sécurité Electron recommandée |
+| Sécurité web | CSP injectée au build (pas en dev, Fast Refresh a besoin d'inline) | |
+| Tests unitaires | **Vitest + Testing Library** (jsdom) | Même config que Vite |
+| Tests e2e | **Playwright** : projets `desktop` (1280×860) et `mobile` (iPhone 13, rendu Chromium) + smoke test **Electron** | Couvre les deux mises en page et l'app desktop |
+
+### Règles métier implémentées (`src/domain/charges.ts`, `src/domain/import/`)
+
+- Un copropriétaire a **un compte** chez le syndic (référence, échéancier, fonds travaux, relevé) et **plusieurs lots** (appartement, parking…). Chaque poste a **sa propre clé** (114/10000, 3/218, 61/1000…) et appartient à un lot.
+- Fonds travaux ALUR séparé du budget (ADF) ; « Reste à payer » = **montant à payer du dernier relevé** quand il existe (il inclut soldes antérieurs, régularisations, appels travaux), sinon somme des appels non payés.
+- Le syndic TIMCI **tronque** au centime (ex. 175 × 1/15 = 11,666 facturé 11,66) : détecté et expliqué, classé « exact ».
+- Import : l'appel est rattaché à l'échéance (T1…T4) de sa période ; s'il est le plus récent il devient l'appel analysé, sinon il part dans l'historique ; comparaison N-1 = même échéance l'année précédente. Premier import après onboarding : la référence d'immeuble et les lots du document remplacent ceux saisis. Appel d'un autre immeuble : refusé (Supabase), remplace les données (démo).
+
+- **Attendu** d'un poste = `total du poste pour l'immeuble × tantièmes du lot / total des tantièmes`, arrondi au centime.
+- **Écart** = facturé − attendu. Classement :
+  - `exact` si |écart| < 0,05 € (bruit d'arrondi) ;
+  - `significatif` si |écart| ≥ 1 € (seuil d'alerte affiché) **ou** ≥ 10 % de l'attendu ;
+  - sinon `mineur`.
+- Santé de la copro = moyenne de 3 sous-scores : impayés (0 % ⇒ 100, 50 % ⇒ 0), budget exécuté, fonds travaux vs objectif.
+- Impact AG : budget ⇒ `charges annuelles × taux` ; travaux ⇒ `montant × tantièmes / total`, éventuellement ÷ nombre d'appels.
+
+### Écarts volontaires avec la maquette (chiffres recalculés)
+
+La maquette contient des valeurs écrites à la main qui ne sont pas cohérentes entre elles. L'app **calcule** tout à partir des données ; résultat :
+
+| Endroit | Maquette | App | Explication |
+|---|---|---|---|
+| Accueil / Paiements « vs 2025 » | +4,7 % | **+3,5 %** | 1 386,48 € vs 1 340 € (somme des appels 2025 de la maquette) |
+| Tendances « par an » | 3,1 % | **3,9 %** | Taux annuel composé 2022→2026 (+16,5 % sur 4 ans) |
+| Score santé | 78 | **82** | Moyenne des 3 critères affichés (92, 92, 62) |
+| Jeu de démo | 1 lot, clés incohérentes | **2 lots (0101 + parking 0012)**, clés réelles au format TIMCI | Données fictives mais structurées comme un vrai appel de fonds ; tous les chiffres de démo ont été recalculés |
+| Seuil « significatif » | < 0,50 € = mineur | règle ci-dessus | Avec la règle de la maquette, 3 postes seraient significatifs alors que les textes en annoncent 1 |
+| Évolution par poste | ordre fixe | 4 plus fortes variations + « Autres » | |
+
+→ À valider (voir questions).
+
+## 3. Arborescence
+
+```
+src/
+  app/        providers (repo, session, thème, toasts, query), shell responsive, routes, actions plateforme
+  data/       Repository, DemoRepository + seed (données maquette), SupabaseRepository (+ mappers)
+  domain/     types, calculs (charges, insights, échéancier), formatage FR, assistant local
+    import/   lecture des PDF (pdf.ts), parseur TIMCI (timci.ts), fusion dans les données (apply.ts)
+  screens/    Login, Onboarding, Home, Analyse, Import, Payments, Copro, Assistant, Documents, Assembly, Incidents, Trends, Profile, PrintSummary
+  ui/         primitives du DS (Button, Badge, ProgressBar, ProgressRing, Pill, Switch, Card…), icônes
+  styles/     tokens DS + app.css
+electron/     main.cjs, preload.cjs
+supabase/     migrations (schéma + RLS + storage + RPC onboarding/import), seed.sql, config.toml, functions/parse-charge-call (stub, repli serveur)
+e2e/          Playwright web (desktop + mobile) ; fixtures/appel-timci-demo.pdf (appel fictif généré par scripts/make-fixture-pdf.mjs)
+e2e-electron/ Playwright Electron
+scripts/      generate-icons.mjs (PNG depuis le SVG), serve-dist.mjs (serveur statique des e2e), make-fixture-pdf.mjs (npm run fixtures)
+docs/         vrais appels de fonds pour les tests locaux — **ignorés par git** (données personnelles)
+design/       maquette et bundle DS décodés (référence, non utilisés au runtime)
+```
+
+## 4. Lancer le projet
+
+```bash
+npm install
+npm run dev               # web en mode démo : http://localhost:5173 (identifiants pré-remplis)
+npm run build && npm run preview
+npm run electron:dev      # Electron + Vite en hot reload
+npm run electron:dist     # installeur (release/)
+```
+
+Avec Supabase local (Docker requis) :
+
+```bash
+npx supabase start        # applique migrations + seed (compte jean.dubois@example.com / motdepasse)
+cp .env.example .env.local   # puis renseigner VITE_SUPABASE_URL=http://127.0.0.1:54321 et la clé anon affichée
+npm run dev
+```
+
+Installer sur iPhone : ouvrir l'URL HTTPS dans Safari › Partager › « Sur l'écran d'accueil ».
+Raccourci « Envoyer à Mycockpit » : bouton « Ajouter le raccourci » (écran Importer) qui copie l'URL `…#/importer?source=raccourci` à mettre dans une action « Ouvrir les URL » de l'app Raccourcis.
+
+## 5. Tests
+
+```bash
+npm test                  # unitaires (Vitest)
+npm run test:e2e          # e2e web, desktop + mobile (build "e2e" en mode démo, servi par scripts/serve-dist.mjs)
+npm run test:e2e:electron # smoke test de l'app desktop
+npm run test:all          # typecheck + unitaires + e2e web
+```
+
+État au 25/11/2026 : **111 tests unitaires OK** (dont le parseur sur la fixture et, en local, sur les vrais PDF de `docs/`), **44 e2e OK** (22 scénarios × 2 viewports, dont l'import du PDF de démo), **1 e2e Electron OK** (inclut la lecture d'un PDF depuis `file://`), typecheck OK, build OK.
+Le SQL (migration + seed + RPC `complete_onboarding` et `import_charge_call`) a été exécuté avec succès sur PGlite (Postgres WASM) avec des stubs `auth`/`storage` : upsert des lots (« 12 » = « 0012 »), N-1 conservé, relevé remplacé, refus d'un autre immeuble et d'un autre utilisateur. Pas encore testé contre une vraie stack Supabase.
+
+> La migration `20261124000000_init.sql` a été **modifiée sur place** (comptes copropriétaire, lots multiples, relevé) : elle n'a jamais été déployée. Une fois en production, toute évolution passera par une nouvelle migration.
+
+Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieurs navigateurs en parallèle, les requêtes vers `127.0.0.1` restaient bloquées sur cette machine (même avec un serveur Node minimal, alors que `curl` en parallèle passe) ; Avast (Web Shield) est le suspect le plus probable. `PW_WORKERS=4 npm run test:e2e` pour forcer.
+
+## 6. Avancement
+
+### Fait
+- [x] Import de la maquette Claude Design + design system (tokens, composants utilisés)
+- [x] Les 13 écrans : connexion, onboarding 4 étapes (validation), accueil, analyse (filtres, comparaison N-1, détail), import (fichier/photo, progression, historique, raccourci iPhone), paiements (échéancier, graphique), copro (hub, santé, fonds ALUR, répartition), assistant, documents (recherche, catégories, hors ligne par appareil), AG (présence, votes, impact personnel), signalements (catégorie, lieu, photo, suivi), tendances (historique, évolution, comparaison), profil (préférences, export RGPD JSON, déconnexion)
+- [x] Responsive : barre latérale ≥ 900 px, barre d'onglets en dessous (zones sûres iPhone)
+- [x] Thème clair/sombre mémorisé
+- [x] Mode démo hors ligne + persistance locale
+- [x] Schéma Supabase complet avec RLS, buckets privés, trigger de profil, RPC `complete_onboarding`, seed
+- [x] PWA (manifeste, icônes générées, service worker, meta iOS)
+- [x] Electron (sécurisé, export PDF natif, packaging electron-builder)
+- [x] Export « AG (PDF) » : vue imprimable (impression navigateur / PDF natif sous Electron)
+- [x] Tests unitaires + e2e + smoke Electron
+- [x] **Lecture des appels de fonds PDF** au format TIMCI (AGEFIM-OXIA et autres syndics équipés) sur l'appareil, écran de relecture avec contrôles (totaux par lot, total, ALUR, solde du relevé), enregistrement transactionnel (RPC `import_charge_call`)
+- [x] **Multi-lots** (appartement + parking…), analyse groupée par lot, assistant qui distingue les lots
+- [x] **Relevé de compte** importé : montant réellement dû, opérations, avance de trésorerie et fonds travaux mis à jour
+- [x] Explications automatiques des écarts (dont la troncature du syndic)
+
+### Reste à faire / pistes
+- [ ] **Autres formats de syndic** (Foncia, Nexity, Citya… : autres logiciels) : ajouter un parseur par format dans `src/domain/import/index.ts` ; il faut des PDF exemples
+- [ ] **Photos / scans** : repli serveur (Edge Function `parse-charge-call`, OCR ou LLM) renvoyant le même `ParsedChargeCall`
+- [ ] Appels de travaux / régularisation de fin d'exercice (autres documents TIMCI) : à vérifier sur des exemples
+- [ ] Exercice décalé (ici octobre → septembre) : l'échéancier est aujourd'hui calé sur l'année civile
+- [ ] **Assistant** : moteur local à règles (explique un poste, rédige le courrier, fonds travaux). Branchement LLM prévu via la même interface `AssistantEngine` (Edge Function côté serveur, clé jamais exposée au client)
+- [ ] Paiement réel (« Payer maintenant » affiche un toast)
+- [ ] Notifications (rappels J-7/J-1, alertes d'écart) : préférences stockées, envoi non implémenté (web push / e-mail / cron Supabase)
+- [ ] Invitations pour rejoindre une copro existante (aujourd'hui chaque onboarding crée sa copro : choix de sécurité, cf. migration)
+- [ ] Données « copro » (santé, budget, benchmark, documents, AG) : alimentées par le seed ; prévoir qui les saisit (syndic ? conseil syndical ? import ?)
+- [ ] Brancher les fichiers de documents (Storage `documents`) et le cache hors ligne réel (le code de cache existe, il manque les URLs signées)
+- [ ] CI (GitHub Actions : typecheck, Vitest, Playwright), linter (ESLint)
+- [ ] Signature/notarisation des binaires Electron, mises à jour automatiques
+- [ ] Générer les types Supabase (`npm run supabase:types`) une fois la stack lancée
+
+## 7. Questions ouvertes
+
+1. ~~Extraction des appels de charges~~ : **décidé** — parseur local par format, repli LLM plus tard. Il faut des exemples d'autres syndics pour élargir.
+2. **Assistant** : on branche un LLM (coût par question, données personnelles envoyées au fournisseur) ou on garde le moteur local ?
+3. **Seuils d'alerte** : la règle « ≥ 1 € ou ≥ 10 % » convient-elle ? Seuil réglable par l'utilisateur ?
+4. **Chiffres de la maquette** (+4,7 %, 3,1 %/an, score 78) : on garde les valeurs calculées ?
+5. **Paiement** : lien vers l'espace du syndic, virement, ou prestataire (Stripe, GoCardless) ?
+6. ~~Multi-lots~~ : **fait** (une copro, plusieurs lots). Multi-copros (bailleur) : toujours ouvert.
+7. **Rôles** : copropriétaire seul, ou aussi conseil syndical / syndic qui alimentent les données copro ?
+8. **Hébergement** web (Vercel, Netlify, Supabase hosting…) et nom de domaine pour la PWA ?
+9. **Desktop** : quelles plateformes distribuer (Windows seul ? macOS ⇒ certificat Apple) ?

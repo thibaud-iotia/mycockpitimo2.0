@@ -1,0 +1,22 @@
+/* Copied from the Certflix design system (tokens/effects.css). */
+:root {
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.38);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.46);
+  --shadow-xl: 0 32px 80px rgba(0, 0, 0, 0.55);
+  --glow-brand: 0 8px 32px rgba(255, 61, 87, 0.35);
+  --glow-accent: 0 8px 32px rgba(18, 209, 142, 0.30);
+  --grad-brand: linear-gradient(135deg, #FF5A70 0%, #F5254A 100%);
+  --grad-accent: linear-gradient(135deg, #2FE3A6 0%, #0BB77C 100%);
+  --grad-ember: linear-gradient(120deg, #FF3D57 0%, #FF7A3D 55%, #FFC24B 100%);
+  --grad-hero: radial-gradient(120% 120% at 100% 0%, rgba(255,61,87,0.20) 0%, rgba(8,8,12,0) 55%),
+               radial-gradient(100% 100% at 0% 100%, rgba(18,209,142,0.12) 0%, rgba(8,8,12,0) 50%);
+  --grad-surface: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0) 100%);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 360ms;
+}

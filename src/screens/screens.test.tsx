@@ -1,0 +1,158 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { renderApp } from '@/test/renderApp';
+import { validateStep } from './Onboarding';
+
+const n = (s: string | null) => (s ?? '').replace(/ /g, ' ');
+
+describe('Login', () => {
+  it('redirects anonymous users to the login screen and signs in', async () => {
+    const { user } = await renderApp('/', { signedIn: false });
+    expect(await screen.findByRole('heading', { name: 'Bon retour' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    expect(await screen.findByRole('heading', { name: 'Bonjour Jean' })).toBeInTheDocument();
+  });
+
+  it('shows validation errors', async () => {
+    const { user } = await renderApp('/connexion', { signedIn: false });
+    const email = await screen.findByLabelText('Adresse e-mail');
+    await user.clear(email);
+    await user.type(email, 'pas-un-email');
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Adresse e-mail invalide.');
+  });
+
+  it('creates an account and starts onboarding', async () => {
+    const { user } = await renderApp('/connexion', { signedIn: false });
+    await user.click(await screen.findByRole('button', { name: 'Créer un compte' }));
+    expect(await screen.findByText('Étape 1 sur 4 · Copropriété')).toBeInTheDocument();
+  });
+});
+
+describe('Home', () => {
+  it('shows the amount due, the main alert and the last analysis', async () => {
+    await renderApp('/');
+    expect(n((await screen.findByTestId('remaining')).textContent)).toBe('354,57 €');
+    expect(n(screen.getByTestId('alert-card').textContent)).toContain('Ascenseur bât. A : +1,00 € (+22 %)');
+    expect(screen.getByTestId('exact-count')).toHaveTextContent('8 / 11');
+    expect(screen.getByText('Lots 0101 · 0012 · T4 2026')).toBeInTheDocument();
+  });
+});
+
+describe('Analyse', () => {
+  it('groups lines by lot, filters exact lines out and expands a line', async () => {
+    const { user } = await renderApp('/analyse');
+    expect(await screen.findAllByTestId('charge-line')).toHaveLength(11);
+    expect(n(screen.getByTestId('total-variance').textContent)).toContain('+1,89 €');
+    expect(within(screen.getByRole('region', { name: 'Lot 0012' })).getAllByTestId('charge-line')).toHaveLength(6);
+
+    await user.click(screen.getByRole('button', { name: 'Écarts seulement' }));
+    expect(screen.getAllByTestId('charge-line')).toHaveLength(3);
+    expect(screen.queryByRole('region', { name: 'Lot 0101' })).not.toBeInTheDocument();
+
+    const lift = screen.getAllByTestId('charge-line').find((el) => el.textContent?.includes('Ascenseur'))!;
+    await user.click(within(lift).getByRole('button', { expanded: false }));
+    expect(within(lift).getByText(/arrondi appliqué sur la clé/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Comparer à 2025' }));
+    expect(n(within(lift).getByText(/Année précédente/).textContent)).toContain('4,50 € → cette année : 5,59 €');
+  });
+
+  it('explains truncation by the syndic', async () => {
+    await renderApp('/analyse?ligne=l2');
+    expect(await screen.findByText(/le syndic arrondit au centime inférieur/)).toBeInTheDocument();
+  });
+
+  it('opens the line passed in the URL', async () => {
+    await renderApp('/analyse?ligne=l10');
+    expect(await screen.findByText(/arrondi appliqué sur la clé/)).toBeInTheDocument();
+  });
+});
+
+describe('Assistant', () => {
+  it('answers a suggested question and drafts a letter', async () => {
+    const { user, repo } = await renderApp('/copro/assistant');
+    expect(await screen.findByText(/J'ai relu votre appel T4 2026/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Rédige un message au syndic' }));
+    expect(await screen.findByText(/Madame, Monsieur/, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copier' })).toBeInTheDocument();
+    await waitFor(async () => expect((await repo.getCockpit()).chat).toHaveLength(2));
+  });
+});
+
+describe('Documents', () => {
+  it('searches and filters by category', async () => {
+    const { user } = await renderApp('/copro/documents');
+    expect(await screen.findAllByTestId('doc-row')).toHaveLength(8);
+    await user.click(screen.getByRole('button', { name: 'Contrats' }));
+    expect(screen.getAllByTestId('doc-row')).toHaveLength(2);
+    await user.type(screen.getByLabelText('Rechercher un document'), 'zzz');
+    expect(screen.getByText('Aucun document ne correspond.')).toBeInTheDocument();
+  });
+});
+
+describe('Assembly', () => {
+  it('shows the personal impact of a resolution and records a vote', async () => {
+    const { user, repo } = await renderApp('/copro/ag');
+    expect(n((await screen.findByText(/Pour vous/)).textContent)).toContain('environ +45,38 € par an');
+    const reso = screen.getAllByTestId('resolution')[1]!;
+    await user.click(within(reso).getByRole('button', { name: 'Pour' }));
+    await waitFor(async () => expect((await repo.getCockpit()).assembly?.resolutions[1]?.vote).toBe('Pour'));
+  });
+});
+
+describe('Incidents', () => {
+  it('reports a new incident', async () => {
+    const { user } = await renderApp('/copro/signalements');
+    await user.click(await screen.findByRole('button', { name: 'Signaler un problème' }));
+    await user.click(screen.getByRole('button', { name: 'Fuite' }));
+    await user.type(screen.getByLabelText('Lieu'), 'Cave 12');
+    await user.type(screen.getByLabelText('Description'), 'Tuyau qui goutte');
+    await user.click(screen.getByRole('button', { name: 'Envoyer au syndic' }));
+    expect(await screen.findByText('Fuite : Tuyau qui goutte')).toBeInTheDocument();
+    expect(screen.getAllByTestId('incident')).toHaveLength(3);
+  });
+});
+
+describe('Payments', () => {
+  it('shows the schedule and the account statement', async () => {
+    await renderApp('/paiements');
+    expect(await screen.findAllByTestId('schedule-row')).toHaveLength(4);
+    expect(screen.getAllByTestId('statement-row')).toHaveLength(11);
+    expect(n(screen.getByTestId('statement').textContent)).toContain('Montant à payer : 354,57 € pour le 1er décembre 2026');
+  });
+});
+
+describe('Profile', () => {
+  it('toggles a notification preference', async () => {
+    const { user, repo } = await renderApp('/profil');
+    const sw = await screen.findByRole('switch', { name: 'Rappel assemblée générale' });
+    expect(sw).toHaveAttribute('aria-checked', 'false');
+    await user.click(sw);
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'));
+    expect((await repo.getCockpit()).prefs.agReminder).toBe(true);
+  });
+});
+
+describe('Onboarding validation', () => {
+  const ok = {
+    copro: 'Le Clos',
+    address: '1 rue Haute',
+    syndic: '',
+    lot: 'B12',
+    shares: '50',
+    totalShares: '1000',
+    callFrequency: 'Trimestrielle' as const,
+    callAmount: '300,50',
+    reminders: true,
+    varianceAlerts: true,
+  };
+  it('accepts a complete form', () => {
+    expect([0, 1, 2, 3].map((s) => validateStep(s, ok))).toEqual(['', '', '', '']);
+  });
+  it('rejects missing or inconsistent values', () => {
+    expect(validateStep(0, { ...ok, copro: ' ' })).toMatch(/nom de la copropriété/);
+    expect(validateStep(1, { ...ok, shares: '1,5' })).toMatch(/entier positif/);
+    expect(validateStep(1, { ...ok, totalShares: '10' })).toMatch(/supérieur ou égal/);
+    expect(validateStep(2, { ...ok, callAmount: '0' })).toMatch(/montant/);
+  });
+});

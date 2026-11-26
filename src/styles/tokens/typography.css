@@ -1,0 +1,12 @@
+/* Copied from the Certflix design system (tokens/typography.css). Fonts are self-hosted via @fontsource (offline-safe for PWA + Electron). */
+:root {
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+  --fs-display-2xl: 72px; --fs-display-xl: 56px; --fs-display-lg: 44px;
+  --fs-h1: 36px; --fs-h2: 28px; --fs-h3: 22px; --fs-h4: 18px;
+  --fs-body-lg: 18px; --fs-body: 16px; --fs-body-sm: 14px; --fs-caption: 13px; --fs-micro: 11px;
+  --fw-light: 300; --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;
+  --lh-tight: 1.05; --lh-snug: 1.2; --lh-normal: 1.5; --lh-relaxed: 1.65;
+  --ls-tight: -0.02em; --ls-snug: -0.01em; --ls-normal: 0; --ls-wide: 0.04em; --ls-caps: 0.08em;
+}

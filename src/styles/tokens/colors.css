@@ -1,0 +1,107 @@
+/* Copied from the Certflix design system (tokens/colors.css) used by the Mycockpitimo mockups. */
+:root {
+  --red-50: #FFE9ED; --red-100: #FFC9D2; --red-200: #FF9AAA; --red-300: #FF6E83;
+  --red-400: #FF3D57; --red-500: #F5254A; --red-600: #D6153A; --red-700: #A50E2C;
+
+  --green-50: #DFF9EF; --green-100: #A6EFD3; --green-200: #5FE3B3; --green-300: #12D18E;
+  --green-400: #0BB77C; --green-500: #089164; --green-600: #066B4A;
+
+  --amber-300: #FFC24B; --amber-400: #F5A623; --blue-300: #4C8DFF; --violet-300: #8B7BFF;
+
+  --ink-950: #08080C; --ink-900: #0B0B12; --ink-850: #12121C; --ink-800: #191926;
+  --ink-700: #232333; --ink-600: #2E2E42; --ink-500: #3B3B52; --ink-400: #565676;
+
+  --gray-0: #FFFFFF; --gray-50: #F7F7FB; --gray-100: #EFEFF5; --gray-200: #E2E2EC;
+  --gray-300: #CBCBD9; --gray-400: #A5A5BA; --gray-500: #7C7C95; --gray-600: #5A5A72;
+  --gray-700: #3F3F54; --gray-800: #262635; --gray-900: #14141C;
+
+  --white: #FFFFFF; --text-hi: #F4F4F8; --text-mid: #B6B6C8; --text-lo: #7E7E96;
+
+  --brand: var(--red-400);
+  --brand-hover: var(--red-300);
+  --brand-press: var(--red-500);
+  --brand-subtle: rgba(245, 37, 74, 0.08);
+  --brand-on: #FFFFFF;
+
+  --accent: var(--green-400);
+  --accent-hover: var(--green-300);
+  --accent-subtle: rgba(11, 183, 124, 0.12);
+
+  --surface-page: var(--gray-50);
+  --surface-raised: var(--gray-0);
+  --surface-card: var(--gray-0);
+  --surface-card-hi: var(--gray-50);
+  --surface-inset: var(--gray-100);
+  --surface-overlay: rgba(20, 20, 28, 0.45);
+
+  --border: var(--gray-200);
+  --border-subtle: var(--gray-100);
+  --border-strong: var(--gray-300);
+
+  --text-body: var(--gray-700);
+  --text-heading: var(--gray-900);
+  --text-muted: var(--gray-500);
+  --text-inverse: var(--white);
+  --text-link: var(--red-500);
+  --text-link-hover: var(--red-600);
+
+  --focus-ring: rgba(245, 37, 74, 0.45);
+
+  --success: var(--green-400);
+  --success-subtle: var(--green-50);
+  --warning: var(--amber-400);
+  --warning-subtle: rgba(245, 166, 35, 0.14);
+  --danger: var(--red-400);
+  --danger-subtle: rgba(255, 61, 87, 0.12);
+  --info: var(--blue-300);
+  --info-subtle: rgba(76, 141, 255, 0.14);
+}
+
+.theme-light {
+  --surface-page: var(--gray-50);
+  --surface-raised: var(--gray-0);
+  --surface-card: var(--gray-0);
+  --surface-card-hi: var(--gray-50);
+  --surface-inset: var(--gray-100);
+  --surface-overlay: rgba(20, 20, 28, 0.45);
+  --border: var(--gray-200);
+  --border-subtle: var(--gray-100);
+  --border-strong: var(--gray-300);
+  --text-body: var(--gray-700);
+  --text-heading: var(--gray-900);
+  --text-muted: var(--gray-500);
+  --text-link: var(--red-500);
+  --text-link-hover: var(--red-600);
+  --brand: var(--red-500);
+  --brand-subtle: rgba(245, 37, 74, 0.08);
+  --accent: var(--green-400);
+  --accent-subtle: rgba(11, 183, 124, 0.12);
+  --success: var(--green-400);
+}
+
+.theme-dark {
+  --brand: var(--red-400);
+  --brand-hover: var(--red-300);
+  --brand-press: var(--red-500);
+  --brand-subtle: rgba(255, 61, 87, 0.12);
+  --accent: var(--green-300);
+  --accent-hover: var(--green-200);
+  --accent-subtle: rgba(18, 209, 142, 0.14);
+  --surface-page: var(--ink-950);
+  --surface-raised: var(--ink-850);
+  --surface-card: var(--ink-800);
+  --surface-card-hi: var(--ink-700);
+  --surface-inset: var(--ink-900);
+  --surface-overlay: rgba(8, 8, 12, 0.72);
+  --border: var(--ink-500);
+  --border-subtle: var(--ink-600);
+  --border-strong: var(--ink-400);
+  --text-body: var(--text-mid);
+  --text-heading: var(--text-hi);
+  --text-muted: var(--text-lo);
+  --text-link: var(--red-300);
+  --text-link-hover: var(--red-200);
+  --focus-ring: rgba(255, 61, 87, 0.55);
+  --success: var(--green-300);
+  --success-subtle: var(--green-50);
+}

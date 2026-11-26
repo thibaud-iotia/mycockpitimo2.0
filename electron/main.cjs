@@ -1,0 +1,65 @@
+// Mycockpitimo desktop shell. Loads the Vite build (dist/index.html) or the dev server (ELECTRON_START_URL).
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const path = require('node:path');
+const fs = require('node:fs/promises');
+
+const DEV_URL = process.env.ELECTRON_START_URL;
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 860,
+    minWidth: 380,
+    minHeight: 600,
+    title: 'Mycockpitimo',
+    backgroundColor: '#F7F7FB',
+    icon: path.join(__dirname, '..', 'dist', 'icons', 'icon-512.png'),
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  if (DEV_URL) win.loadURL(DEV_URL);
+  else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+
+  // External links open in the default browser, never inside the app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, url) => {
+    const allowed = DEV_URL ? url.startsWith(DEV_URL) : url.startsWith('file://');
+    if (!allowed) {
+      event.preventDefault();
+      if (/^https?:/.test(url)) shell.openExternal(url);
+    }
+  });
+}
+
+// "Export AG (PDF)": render the current page with print CSS and save it where the user chooses.
+ipcMain.handle('print-to-pdf', async (event, fileName) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    defaultPath: typeof fileName === 'string' ? fileName : 'mycockpitimo.pdf',
+    filters: [{ name: 'PDF', extensions: ['pdf'] }],
+  });
+  if (canceled || !filePath) return null;
+  const data = await event.sender.printToPDF({ printBackground: true, pageSize: 'A4' });
+  await fs.writeFile(filePath, data);
+  return filePath;
+});
+
+app.whenReady().then(() => {
+  createWindow();
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});

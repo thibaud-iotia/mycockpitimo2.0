@@ -1,0 +1,56 @@
+import type { ParsedChargeCall } from '@/domain/import';
+import type {
+  ChatMessage,
+  Cockpit,
+  ImportRecord,
+  NewIncident,
+  NotificationPrefs,
+  OnboardingInput,
+  Rsvp,
+  VoteChoice,
+} from '@/domain/types';
+
+export interface Session {
+  userId: string;
+  email: string;
+}
+
+export interface ImportResult {
+  record: ImportRecord;
+  lineCount: number;
+  bigCount: number;
+}
+
+export type ProgressFn = (pct: number, phase: 'upload' | 'save') => void;
+
+/**
+ * Data access contract. Two implementations:
+ *  - `DemoRepository`: local, seeded with the mockup data, persisted in localStorage (offline, used by e2e tests);
+ *  - `SupabaseRepository`: Supabase Auth + Postgres (RLS) + Storage.
+ */
+export interface Repository {
+  readonly mode: 'demo' | 'supabase';
+
+  getSession(): Promise<Session | null>;
+  onAuthChange(cb: (s: Session | null) => void): () => void;
+  signIn(email: string, password: string): Promise<Session>;
+  signUp(email: string, password: string): Promise<Session>;
+  signOut(): Promise<void>;
+  resetPassword(email: string): Promise<void>;
+
+  getCockpit(): Promise<Cockpit>;
+  completeOnboarding(input: OnboardingInput): Promise<void>;
+  /**
+   * Save a charge call read on the device (see domain/import): stores the original file (Supabase Storage),
+   * then merges lots, call, lines and account statement.
+   */
+  importChargeCall(file: File, parsed: ParsedChargeCall, onProgress: ProgressFn): Promise<ImportResult>;
+  setRsvp(assemblyId: string, rsvp: Rsvp): Promise<void>;
+  setVote(resolutionId: string, choice: VoteChoice): Promise<void>;
+  createIncident(input: NewIncident): Promise<void>;
+  updatePrefs(prefs: NotificationPrefs): Promise<void>;
+  appendChat(messages: Omit<ChatMessage, 'id' | 'createdAt'>[]): Promise<void>;
+  exportUserData(): Promise<unknown>;
+}
+
+export class AuthError extends Error {}

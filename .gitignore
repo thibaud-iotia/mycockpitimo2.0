@@ -1,0 +1,18 @@
+node_modules/
+dist/
+release/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.env
+.env.local
+.env.*.local
+*.log
+.idea/workspace.xml
+.idea/shelf/
+supabase/.temp/
+supabase/.branches/
+
+# Real syndic documents (personal data: name, address, IBAN). Used locally by src/domain/import/timci.real.test.ts.
+docs/*.pdf
