@@ -4,6 +4,8 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_URL?: string;
   readonly VITE_SUPABASE_ANON_KEY?: string;
   readonly VITE_FORCE_DEMO?: string;
+  /** "false" keeps the local assistant even with Supabase configured. */
+  readonly VITE_ASSISTANT_LLM?: string;
 }
 
 interface ImportMeta {

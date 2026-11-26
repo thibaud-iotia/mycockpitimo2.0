@@ -1,6 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { renderApp } from '@/test/renderApp';
 import { validateStep } from './Onboarding';
+import { DemoRepository } from '@/data/demoRepository';
+import { memoryStore } from '@/data/storage';
+import type { LlmRequest } from '@/domain/assistantLlm';
 
 const n = (s: string | null) => (s ?? '').replace(/ /g, ' ');
 
@@ -76,6 +79,23 @@ describe('Assistant', () => {
     expect(await screen.findByText(/Madame, Monsieur/, {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copier' })).toBeInTheDocument();
     await waitFor(async () => expect((await repo.getCockpit()).chat).toHaveLength(2));
+  });
+
+  it('uses the online assistant with a backend, anonymised, and signs the letter locally', async () => {
+    const repo = new DemoRepository({ store: memoryStore(), tickMs: 1 });
+    Object.defineProperty(repo, 'mode', { value: 'supabase' });
+    const sent: LlmRequest[] = [];
+    repo.askAssistant = async (req) => {
+      sent.push(req);
+      return { content: 'Madame, Monsieur,\nMerci de détailler la répartition.\n[Votre nom]', isDraft: true };
+    };
+    const { user } = await renderApp('/copro/assistant', { repo });
+    expect(await screen.findByTestId('assistant-privacy')).toHaveTextContent('Claude');
+    await user.type(screen.getByLabelText('Votre question'), 'Je suis Jean Dubois, rédige un courrier{Enter}');
+    expect(await screen.findByText(/Jean Dubois, lots 0101 · 0012/)).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.question).toBe('Je suis [nom] [nom], rédige un courrier');
+    expect(JSON.stringify(sent[0])).not.toMatch(/Dubois|jean\.dubois|Lilas/);
   });
 });
 

@@ -1,4 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AssistantReply } from '@/domain/assistant';
+import { AssistantQuotaError, type LlmRequest } from '@/domain/assistantLlm';
 import { analyse, thresholdsFor } from '@/domain/charges';
 import type { ParsedChargeCall } from '@/domain/import';
 import { planImport, type ImportPlan } from '@/domain/import/apply';
@@ -377,6 +379,17 @@ export class SupabaseRepository implements Repository {
     must(
       await this.sb.from('notification_prefs').upsert({ user_id: await this.uid(), reminders: p.reminders, variance_alerts: p.varianceAlerts, ag_reminder: p.agReminder, alert_threshold: p.alertThreshold }),
     );
+  }
+
+  async askAssistant(request: LlmRequest): Promise<AssistantReply> {
+    const { data, error } = await this.sb.functions.invoke('assistant', { body: request });
+    if (error) {
+      const status = (error as { context?: { status?: number } }).context?.status;
+      throw status === 429 ? new AssistantQuotaError(error.message) : new Error(error.message);
+    }
+    const reply = data as Partial<AssistantReply> | null;
+    if (!reply || typeof reply.content !== 'string') throw new Error('Réponse de l’assistant invalide.');
+    return { content: reply.content, isDraft: reply.isDraft === true };
   }
 
   async appendChat(messages: Omit<ChatMessage, 'id' | 'createdAt'>[]) {

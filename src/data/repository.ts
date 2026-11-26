@@ -1,3 +1,5 @@
+import type { AssistantReply } from '@/domain/assistant';
+import type { LlmRequest } from '@/domain/assistantLlm';
 import type { ParsedChargeCall } from '@/domain/import';
 import type {
   ChatMessage,
@@ -50,6 +52,11 @@ export interface Repository {
   createIncident(input: NewIncident): Promise<void>;
   updatePrefs(prefs: NotificationPrefs): Promise<void>;
   appendChat(messages: Omit<ChatMessage, 'id' | 'createdAt'>[]): Promise<void>;
+  /**
+   * Ask the online assistant (Claude, through the `assistant` Edge Function) with an anonymised request.
+   * Throws when unavailable (demo mode, offline, quota: AssistantQuotaError); callers fall back to the local engine.
+   */
+  askAssistant(request: LlmRequest): Promise<AssistantReply>;
   exportUserData(): Promise<unknown>;
 }
 

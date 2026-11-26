@@ -26,6 +26,7 @@ Mettre en œuvre les maquettes Mycockpitimo (vérification des charges de coprop
 | Polices | `@fontsource` (auto-hébergées) au lieu de Google Fonts | Fonctionne hors ligne (PWA, Electron) et compatible CSP stricte |
 | Logique métier | Fonctions pures dans `src/domain/` (quote-parts, écarts, échéancier, santé, tendances, assistant) | Testables unitairement, partagées par tous les écrans |
 | Lecture des appels de fonds | **pdfjs-dist** (build legacy, chargé à la demande) extrait le texte positionné **sur l'appareil**, puis un parseur par logiciel de syndic (`src/domain/import/timci.ts`) lit l'en-tête, les lots, les postes, les totaux et le relevé de compte. Écran de relecture avec contrôles arithmétiques avant enregistrement | Gratuit, hors ligne, aucune donnée envoyée à un tiers ; déterministe et testable. Repli serveur (OCR / LLM) prévu pour les photos et les formats inconnus |
+| Assistant | **Claude Opus 5.5** (`claude-opus-5-5`) via l'Edge Function `assistant` (SDK `@anthropic-ai/sdk` 1.8.0, clé en secret Supabase) ; sortie structurée `{content, isDraft}`, effort `medium`, repli serveur automatique en cas de refus (`fallbacks: "default"`) ; quota quotidien par utilisateur (30 par défaut). **Données anonymisées** : le contexte est construit sur l'appareil (`src/domain/assistantLlm.ts`) avec montants, clés, postes, numéros et types de lots ; nom, e-mail, adresse, références syndic, libellés du relevé et IBAN ne partent jamais (caviardage des questions et de l'historique, deuxième passe côté serveur) ; le courrier est signé « [Votre nom] » puis complété sur l'appareil. Sans backend ou en cas d'erreur : moteur local, avec mention | Décision produit 26/11 ; même interface `AssistantEngine` |
 | Desktop | **Electron 45**, `contextIsolation`, `sandbox`, preload minimal (`window.mycockpit`) ; liens externes ouverts dans le navigateur | Sécurité Electron recommandée |
 | Sécurité web | CSP injectée au build (pas en dev, Fast Refresh a besoin d'inline) | |
 | Tests unitaires | **Vitest + Testing Library** (jsdom) | Même config que Vite |
@@ -69,13 +70,14 @@ La maquette contient des valeurs écrites à la main qui ne sont pas cohérentes
 src/
   app/        providers (repo, session, thème, toasts, query), shell responsive, routes, actions plateforme
   data/       Repository, DemoRepository + seed (données maquette), SupabaseRepository (+ mappers)
-  domain/     types, calculs (charges, insights, échéancier), formatage FR, assistant local
+  domain/     types, calculs (charges, insights, échéancier), formatage FR, assistant local + client LLM anonymisé
     import/   lecture des PDF (pdf.ts), parseur TIMCI (timci.ts), fusion dans les données (apply.ts)
   screens/    Login, Onboarding, Home, Analyse, Import, Payments, Copro, Assistant, Documents, Assembly, Incidents, Trends, Profile, PrintSummary
   ui/         primitives du DS (Button, Badge, ProgressBar, ProgressRing, Pill, Switch, Card…), icônes
   styles/     tokens DS + app.css
 electron/     main.cjs, preload.cjs
-supabase/     migrations (schéma + RLS + storage + RPC onboarding/import), seed.sql, config.toml, functions/parse-charge-call (stub, repli serveur)
+supabase/     migrations (schéma + RLS + storage + RPC onboarding/import), seed.sql, config.toml,
+              functions/assistant (Claude ; core.ts testé sous Node), functions/parse-charge-call (stub, repli serveur)
 e2e/          Playwright web (desktop + mobile) ; fixtures/appel-timci-demo.pdf (appel fictif généré par scripts/make-fixture-pdf.mjs)
 e2e-electron/ Playwright Electron
 scripts/      generate-icons.mjs (PNG depuis le SVG), serve-dist.mjs (serveur statique des e2e), make-fixture-pdf.mjs (npm run fixtures)
@@ -138,6 +140,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [x] **Multi-lots** (appartement + parking…), analyse groupée par lot, assistant qui distingue les lots
 - [x] **Relevé de compte** importé : montant réellement dû, opérations, avance de trésorerie et fonds travaux mis à jour
 - [x] Explications automatiques des écarts (dont la troncature du syndic)
+- [x] **Assistant LLM** (Claude Opus 5.5, Edge Function `assistant`, données anonymisées, quota, repli local)
 - [x] Seuil d'alerte réglable (préférence `alertThreshold`, colonne `notification_prefs.alert_threshold`)
 - [x] ESLint + CI GitHub Actions (pas encore exécutée : aucun dépôt distant configuré)
 - [x] **Exercice décalé** (ex. octobre → septembre) : détecté à l'import, échéancier, libellés « 2025/2026 », RPC Supabase (`fiscal`, `schedule` dans la charge utile ; bascule d'exercice côté serveur)
@@ -146,7 +149,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [ ] **Autres formats de syndic** (Foncia, Nexity, Citya… : autres logiciels) : ajouter un parseur par format dans `src/domain/import/index.ts` ; il faut des PDF exemples
 - [ ] **Photos / scans** : repli serveur (Edge Function `parse-charge-call`, OCR ou LLM) renvoyant le même `ParsedChargeCall`
 - [ ] Appels de travaux / régularisation de fin d'exercice (autres documents TIMCI) : à vérifier sur des exemples
-- [ ] **Assistant** : moteur local à règles (explique un poste, rédige le courrier, fonds travaux). Branchement LLM prévu via la même interface `AssistantEngine` (Edge Function côté serveur, clé jamais exposée au client)
+- [ ] Assistant : déployer la fonction (`npx supabase functions deploy assistant`, `npx supabase secrets set ANTHROPIC_API_KEY=…`) et l'essayer sur de vraies questions (non testé contre l'API réelle : tests avec client simulé) ; réponses en flux (streaming) si la latence gêne
 - [ ] Paiement réel (« Payer maintenant » affiche un toast)
 - [ ] Notifications (rappels J-7/J-1, alertes d'écart) : préférences stockées, envoi non implémenté (web push / e-mail / cron Supabase)
 - [ ] Invitations pour rejoindre une copro existante (aujourd'hui chaque onboarding crée sa copro : choix de sécurité, cf. migration)
@@ -158,7 +161,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 ## 7. Questions ouvertes
 
 1. ~~Extraction des appels de charges~~ : **décidé** — parseur local par format, repli LLM plus tard. Il faut des exemples d'autres syndics pour élargir.
-2. **Assistant** : on branche un LLM (coût par question, données personnelles envoyées au fournisseur) ou on garde le moteur local ?
+2. ~~Assistant~~ : **décidé** — LLM (Claude) avec données anonymisées, moteur local en repli.
 3. ~~Seuils d'alerte~~ : **décidé** — règle gardée, seuil en € réglable (Profil).
 4. **Chiffres de la maquette** (+4,7 %, 3,1 %/an, score 78) : on garde les valeurs calculées ?
 5. **Paiement** : lien vers l'espace du syndic, virement, ou prestataire (Stripe, GoCardless) ?

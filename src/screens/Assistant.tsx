@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { copyText } from '@/app/actions';
 import { useCockpitData, useRepo, useToast } from '@/app/providers';
 import { greeting, localAssistant, suggestions, type AssistantContext, type AssistantEngine } from '@/domain/assistant';
+import { createLlmAssistant } from '@/domain/assistantLlm';
 import { Button, cx } from '@/ui/primitives';
 
 interface Msg {
@@ -12,12 +13,27 @@ interface Msg {
   isDraft: boolean;
 }
 
-export function Assistant({ engine = localAssistant, replyDelayMs = 700 }: { engine?: AssistantEngine; replyDelayMs?: number }) {
+/** Online assistant (Claude) when a backend is configured, unless VITE_ASSISTANT_LLM=false. */
+const llmEnabled = (mode: string) => mode === 'supabase' && import.meta.env.VITE_ASSISTANT_LLM !== 'false';
+
+export function Assistant({ engine: forced, replyDelayMs = 700 }: { engine?: AssistantEngine; replyDelayMs?: number }) {
   const { c, d } = useCockpitData();
   const repo = useRepo();
   const say = useToast();
   const [params, setParams] = useSearchParams();
-  const ctx: AssistantContext = { profile: c.profile, lots: c.lots, account: c.account, analysis: d.analysis, callLabel: d.currentCall?.label ?? '' };
+  const online = !forced && llmEnabled(repo.mode);
+  const engine = useMemo<AssistantEngine>(() => forced ?? (online ? createLlmAssistant((req) => repo.askAssistant(req)) : localAssistant), [forced, online, repo]);
+  const ctx: AssistantContext = {
+    profile: c.profile,
+    lots: c.lots,
+    account: c.account,
+    analysis: d.analysis,
+    callLabel: d.currentCall?.label ?? '',
+    fiscalYearLabel: d.fiscalYearLabel,
+    alertThreshold: c.prefs.alertThreshold,
+    coproReference: c.copro.reference,
+    address: c.copro.address,
+  };
   const [msgs, setMsgs] = useState<Msg[]>(() => [
     { id: 'hello', role: 'assistant', content: greeting(ctx), isDraft: false },
     ...c.chat.map((m) => ({ id: m.id, role: m.role, content: m.content, isDraft: m.isDraft })),
@@ -38,7 +54,9 @@ export function Assistant({ engine = localAssistant, replyDelayMs = 700 }: { eng
     setMsgs((m) => [...m, { id: 'u' + Date.now(), role: 'user', content: question, isDraft: false }]);
     setDraft('');
     setTyping(true);
-    const [reply] = await Promise.all([engine(question, ctx), new Promise((r) => setTimeout(r, replyDelayMs))]);
+    // Previous turns (the greeting excluded) give the online assistant the thread of the conversation.
+    const history = msgs.filter((m) => m.id !== 'hello').map((m) => ({ role: m.role, content: m.content }));
+    const [reply] = await Promise.all([engine(question, ctx, history), new Promise((r) => setTimeout(r, online ? 0 : replyDelayMs))]);
     if (!alive.current) return;
     setTyping(false);
     setMsgs((m) => [...m, { id: 'a' + Date.now(), role: 'assistant', content: reply.content, isDraft: reply.isDraft }]);
@@ -105,6 +123,12 @@ export function Assistant({ engine = localAssistant, replyDelayMs = 700 }: { eng
           </button>
         ))}
       </div>
+      {online && (
+        <p className="muted-xs" data-testid="assistant-privacy">
+          Réponses rédigées par Claude (Anthropic) à partir de vos montants et clés de répartition. Vos nom, adresse et références ne sont pas
+          transmis.
+        </p>
+      )}
       <div className="row-8">
         <input className="input input--lg grow" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} placeholder="Posez une question sur vos charges" aria-label="Votre question" />
         <Button style={{ height: 48 }} onClick={() => ask(draft)}>

@@ -14,6 +14,19 @@ export interface AssistantContext {
   account: OwnerAccount;
   analysis: Analysis;
   callLabel: string;
+  /** "2026" or "2025/2026". */
+  fiscalYearLabel?: string;
+  /** € alert threshold chosen by the user. */
+  alertThreshold?: number;
+  /** Known only to redact them from what is sent to an LLM (see assistantLlm.ts). */
+  coproReference?: string;
+  address?: string;
+}
+
+/** A previous message of the conversation. */
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
 }
 
 export interface AssistantReply {
@@ -21,7 +34,8 @@ export interface AssistantReply {
   isDraft: boolean;
 }
 
-export type AssistantEngine = (question: string, ctx: AssistantContext) => Promise<AssistantReply> | AssistantReply;
+/** Local engine (below) or LLM engine (assistantLlm.ts): same signature, the UI does not change. */
+export type AssistantEngine = (question: string, ctx: AssistantContext, history?: ChatTurn[]) => Promise<AssistantReply> | AssistantReply;
 
 const normalise = (s: string) =>
   s

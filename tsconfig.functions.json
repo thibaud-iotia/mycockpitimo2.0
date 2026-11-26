@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.functions.tsbuildinfo",
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUnusedLocals": true,
+    "skipLibCheck": true,
+    "types": ["vitest/globals"],
+    "outDir": "./node_modules/.tmp/functions",
+    "emitDeclarationOnly": true
+  },
+  // Deno-free parts of the Edge Functions (index.ts files use Deno APIs and are checked by the Supabase CLI).
+  "include": ["supabase/functions/*/core.ts", "supabase/functions/*/*.test.ts"]
+}

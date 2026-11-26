@@ -4,7 +4,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'release', 'coverage', 'design', 'playwright-report', 'test-results', 'supabase/functions'] },
+  { ignores: ['dist', 'release', 'coverage', 'design', 'playwright-report', 'test-results', 'supabase/functions/*/index.ts'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

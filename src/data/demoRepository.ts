@@ -1,3 +1,5 @@
+import type { AssistantReply } from '@/domain/assistant';
+import type { LlmRequest } from '@/domain/assistantLlm';
 import { analyse, thresholdsFor } from '@/domain/charges';
 import { applyImport, type LineArchive } from '@/domain/import/apply';
 import type { ParsedChargeCall } from '@/domain/import';
@@ -195,6 +197,11 @@ export class DemoRepository implements Repository {
     this.mutate((c) => {
       c.prefs = prefs;
     });
+  }
+
+  async askAssistant(_request: LlmRequest): Promise<AssistantReply> {
+    // Demo mode is offline by design: the screen uses the local engine.
+    throw new Error("L'assistant en ligne n'est pas disponible en mode démo.");
   }
 
   async appendChat(messages: Omit<ChatMessage, 'id' | 'createdAt'>[]) {

@@ -22,3 +22,12 @@ enable_confirmations = false
 
 [storage]
 file_size_limit = "20MiB"
+
+[edge_runtime]
+enabled = true
+
+# Assistant (Claude). Secrets: ANTHROPIC_API_KEY, optional ASSISTANT_DAILY_LIMIT
+# (local: supabase/functions/.env ; production: npx supabase secrets set ANTHROPIC_API_KEY=...).
+[functions.assistant]
+verify_jwt = true
+import_map = "./functions/assistant/deno.json"
