@@ -18,7 +18,7 @@
     "electron:dev": "concurrently -k \"vite --port 5173 --strictPort\" \"wait-on tcp:5173 && cross-env ELECTRON_START_URL=http://localhost:5173 electron .\"",
     "electron:start": "npm run build && electron .",
     "electron:pack": "npm run build && electron-builder --dir",
-    "electron:dist": "npm run build && electron-builder --win",
+    "electron:dist": "npm run build && electron-builder --win --publish never",
     "fixtures": "node scripts/make-fixture-pdf.mjs",
     "supabase:types": "supabase gen types typescript --local > src/data/supabase/database.types.ts",
     "lint": "eslint . --max-warnings 0"
@@ -34,8 +34,16 @@
       "output": "release"
     },
     "win": {
-      "target": "nsis",
-      "artifactName": "Mycockpitimo-Setup-${version}.${ext}"
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "Mycockpitimo-Setup-${version}-win.${ext}"
     },
     "nsis": {
       "oneClick": false,

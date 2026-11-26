@@ -3,62 +3,123 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a release run half-way (draft created, installer not uploaded yet).
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
-  checks:
-    name: Typecheck, lint, unit tests
+  app:
+    name: Application web (typecheck, lint, tests, e2e)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
       # Real syndic PDFs (docs/) are not in the repository: their test is skipped here.
       - run: npm test
-      - run: npm run build
-
-  e2e:
-    name: E2E web (desktop + mobile)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - run: npm run build
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report
+          retention-days: 7
           path: |
             playwright-report/
             test-results/
-          retention-days: 7
 
-  electron:
-    name: E2E Electron (smoke, Windows)
-    # The desktop app ships for Windows only.
+  desktop:
+    name: Application de bureau (smoke test Windows)
+    # The desktop app ships for Windows only: tested where it runs.
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run test:e2e:electron
+
+  # Installers are published in a dedicated PRIVATE repository (repository variable RELEASES_REPO, e.g.
+  # "owner/mycockpitimo-releases"), never in this one. Secret RELEASES_TOKEN: fine-grained token with
+  # "Contents: Read and write" on that repository only.
+  # Draft until the installer is uploaded: "latest" never points to an incomplete version.
+  draft:
+    name: Brouillon de la version
+    needs: [app, desktop]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The tag must match package.json (it names the installer).
+      - run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME ≠ package.json $version (npm version <x.y.z> crée les deux)."
+            exit 1
+          fi
+      # Re-run of a workflow: the draft already exists, keep it.
+      - run: >
+          gh release view "$GITHUB_REF_NAME" --repo "$RELEASES_REPO" > /dev/null 2>&1 ||
+          gh release create "$GITHUB_REF_NAME"
+          --repo "$RELEASES_REPO"
+          --title "Mycockpitimo ${GITHUB_REF_NAME#v}"
+          --notes ""
+          --draft
+        env:
+          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+
+  installer:
+    name: Installeur Windows
+    needs: [draft]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # One NSIS installer for x64 and ARM64: release/Mycockpitimo-Setup-<version>-win.exe
+      - run: npm run electron:dist
+        env:
+          # Code signing: set CSC_LINK / CSC_KEY_PASSWORD (Windows code signing certificate) and remove this line.
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # Uploaded straight to the release: no GitHub Actions artifact, so no storage quota used.
+      - run: >
+          gh release upload "$GITHUB_REF_NAME" release/*-win.exe
+          --repo "$RELEASES_REPO"
+          --clobber
+        shell: bash
+        env:
+          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+
+  release:
+    name: Publication de la version
+    needs: [installer]
+    runs-on: ubuntu-latest
+    steps:
+      - run: >
+          gh release edit "$GITHUB_REF_NAME"
+          --repo "$RELEASES_REPO"
+          --draft=false
+          --latest
+        env:
+          RELEASES_REPO: ${{ vars.RELEASES_REPO }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}

@@ -106,6 +106,16 @@ npm run dev
 Installer sur iPhone : ouvrir l'URL HTTPS dans Safari › Partager › « Sur l'écran d'accueil ».
 Raccourci « Envoyer à Mycockpit » : bouton « Ajouter le raccourci » (écran Importer) qui copie l'URL `…#/importer?source=raccourci` à mettre dans une action « Ouvrir les URL » de l'app Raccourcis.
 
+### Publier une version (installeur Windows)
+
+```bash
+npm version 0.2.0         # met à jour package.json et crée le tag v0.2.0
+git push --follow-tags    # la CI teste, puis publie l'installeur
+```
+
+`.github/workflows/ci.yml` : tests web (Ubuntu) + smoke test Electron (Windows) ; sur un tag `v*` : vérifie que le tag = version de `package.json`, crée un **brouillon** de release dans le dépôt **privé** de releases, y envoie `Mycockpitimo-Setup-<version>-win.exe` (un seul installeur x64 + ARM64), puis publie la release. Brouillon tant que l'installeur n'est pas envoyé : « latest » ne pointe jamais sur une version incomplète. Aucun artefact Actions (pas de quota de stockage).
+Prérequis : variable de dépôt `RELEASES_REPO` (ex. `compte/mycockpitimo-releases`, dépôt privé créé à la main) et secret `RELEASES_TOKEN` (jeton à accès fin, « Contents: Read and write » sur ce dépôt uniquement). Signature : `CSC_LINK` / `CSC_KEY_PASSWORD` le jour où un certificat existe.
+
 ## 5. Tests
 
 ```bash
@@ -157,7 +167,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - Pas d'invitations ni de rôles conseil syndical / syndic (décision 26/11 : copropriétaire seul)
 - [ ] Brancher les fichiers de documents (Storage `documents`) et le cache hors ligne réel (le code de cache existe, il manque les URLs signées)
 - [ ] Signature du binaire Windows (certificat de signature de code) et mises à jour automatiques
-- [ ] GitHub : créer le dépôt (fait par le propriétaire), activer Pages (« Source : GitHub Actions »), renseigner les variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (vides ⇒ site en mode démo) et ajouter l'URL Pages dans Supabase Auth (Site URL / Redirect URLs)
+- [ ] GitHub : créer le dépôt (fait par le propriétaire) et le dépôt privé de releases (+ `RELEASES_REPO`, `RELEASES_TOKEN`), activer Pages (« Source : GitHub Actions »), renseigner les variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (vides ⇒ site en mode démo) et ajouter l'URL Pages dans Supabase Auth (Site URL / Redirect URLs)
 - [ ] Générer les types Supabase (`npm run supabase:types`) une fois la stack lancée
 
 ## 7. Questions ouvertes
