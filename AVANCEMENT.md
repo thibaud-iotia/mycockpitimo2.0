@@ -155,7 +155,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [x] **Paiement (v1)** : cases à cocher dans l'échéancier (prochaine échéance par défaut) + « Payer » ; « Payer maintenant » (accueil) règle le montant dû. Les échéances passent « Payé », le montant dû baisse et une ligne « Paiement enregistré dans Mycockpitimo » est ajoutée au relevé (`recordPayment`, RPC `record_payment`). Aucun argent ne circule
 - [x] **Assistant LLM** (Claude Opus 5.5, Edge Function `assistant`, données anonymisées, quota, repli local)
 - [x] Seuil d'alerte réglable (préférence `alertThreshold`, colonne `notification_prefs.alert_threshold`)
-- [x] ESLint + CI GitHub Actions (pas encore exécutée : aucun dépôt distant configuré)
+- [x] ESLint + CI GitHub Actions (premier passage 26/11 : typecheck, lint, tests unitaires et smoke Electron verts)
 - [x] **Exercice décalé** (ex. octobre → septembre) : détecté à l'import, échéancier, libellés « 2025/2026 », RPC Supabase (`fiscal`, `schedule` dans la charge utile ; bascule d'exercice côté serveur)
 
 ### Reste à faire / pistes
@@ -170,7 +170,8 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [x] Hors ligne avec Supabase : « Télécharger » garde une copie du PDF dans IndexedDB (`src/data/offlineFiles.ts`), ouverte sans réseau ; la dernière copie des données est servie quand le réseau manque (`src/data/snapshot.ts`, bandeau « Hors ligne », lecture seule) ; copies et données effacées à la déconnexion
 - [x] File d'attente hors ligne (Supabase) : paiement, budget, AG, présence, votes, signalement sans photo, préférences, messages de l'assistant et suppression de document sont gardés sur l'appareil (`src/data/offlineQueue.ts`), affichés tout de suite (`src/domain/pendingOps.ts`) et envoyés dans l'ordre au retour du réseau. Ids créés sur l'appareil et `record_payment(..., p_request_id)` : un envoi rejoué n'est compté qu'une fois. Refus du serveur signalés dans un bandeau. Les envois de fichiers (import, document, photo) demandent la connexion
 - [ ] Signature du binaire Windows (certificat de signature de code) et mises à jour automatiques
-- [ ] GitHub : créer le dépôt (fait par le propriétaire) et le dépôt privé de releases (+ `RELEASES_REPO`, `RELEASES_TOKEN`), activer Pages (« Source : GitHub Actions »), renseigner les variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (vides ⇒ site en mode démo) et ajouter l'URL Pages dans Supabase Auth (Site URL / Redirect URLs)
+- [x] GitHub : dépôt `thibaud-iotia/mycockpitimo2.0` créé, Pages activé (27/11) ⇒ https://thibaud-iotia.github.io/mycockpitimo2.0/ (premier déploiement au prochain push). Job CI web épinglé sur `ubuntu-24.04` (installation Playwright en échec sur `ubuntu-latest`)
+- [ ] GitHub : dépôt privé de releases (+ `RELEASES_REPO`, `RELEASES_TOKEN`), renseigner les variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (vides ⇒ site en mode démo) et ajouter l'URL Pages dans Supabase Auth (Site URL / Redirect URLs)
 - [ ] Générer les types Supabase (`npm run supabase:types`) une fois la stack lancée
 
 ## 7. Questions ouvertes
