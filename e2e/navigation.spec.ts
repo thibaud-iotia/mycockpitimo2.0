@@ -47,6 +47,35 @@ test.describe('Navigation et mise en page', () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
+  test('un nom très long ne dépasse ni de la carte du menu ni de la page', async ({ page }) => {
+    // Without spaces (an e-mail address, shown while the account has no name): nowhere to wrap.
+    for (const name of ['jean-christophe.de-la-rochefoucauld-montmorency@example-copropriete.com', 'Marie-Antoinette Josèphe de Habsbourg-Lorraine d’Autriche']) {
+      await page.evaluate((fullName) => {
+        const c = JSON.parse(localStorage.getItem('mci_demo_data_v2')!);
+        c.profile.fullName = fullName;
+        c.lots = Array.from({ length: 8 }, (_, n) => ({ ...c.lots[0], id: `lot-${n}`, number: `010${n}` }));
+        localStorage.setItem('mci_demo_data_v2', JSON.stringify(c));
+      }, name);
+      await page.reload();
+      for (const [path, title] of [['', /^Bonjour/], ['profil', 'Profil']] as const) {
+        await page.goto(`./#/${path}`);
+        await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+        if (!isMobile(page)) {
+          const card = page.locator('.sidebar__me');
+          expect((await card.getAttribute('title'))!.startsWith(name)).toBe(true); // full name on hover
+          const inner = (await page.locator('.sidebar__foot').boundingBox())!;
+          for (const el of [card, card.locator('span.block'), card.locator('small')]) {
+            const box = (await el.boundingBox())!;
+            expect(box.x + box.width).toBeLessThanOrEqual(inner.x + inner.width);
+          }
+          expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+        }
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+
   test('le thème sombre est mémorisé', async ({ page }) => {
     await page.getByRole('button', { name: /thème sombre/ }).click();
     await expect(page.locator('.shell')).toHaveClass(/theme-dark/);

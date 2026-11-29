@@ -719,12 +719,13 @@ p {
 }
 .main__inner { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.page-header__actions { display: flex; align-items: center; gap: 10px; }
+.page-header__actions { flex: none; display: flex; align-items: center; gap: 10px; }
 .page-title {
   margin-top: 2px;
   font: 700 32px var(--font-display);
   letter-spacing: -0.02em;
   color: var(--text-heading);
+  overflow-wrap: anywhere;
 }
 .shell--mobile .page-title { font-size: 26px; }
 .back-link { font-size: 13px; font-weight: 600; display: inline-block; margin-bottom: 6px; }

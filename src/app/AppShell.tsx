@@ -73,11 +73,11 @@ function Sidebar() {
           <br />
           Envoyez un appel de charges depuis Photos ou Mail en un geste.
         </div>
-        <button type="button" className="sidebar__me" onClick={() => navigate('/profil')}>
+        <button type="button" className="sidebar__me" title={`${c.profile.fullName}\n${d.lotsLabel}`} onClick={() => navigate('/profil')}>
           <span className="avatar">{initials(c.profile.fullName)}</span>
-          <span>
-            {c.profile.fullName}
-            <small>{d.lotsLabel}</small>
+          <span className="min0">
+            <span className="block ellipsis">{c.profile.fullName}</span>
+            <small className="ellipsis">{d.lotsLabel}</small>
           </span>
         </button>
       </div>
@@ -144,7 +144,7 @@ export function AppShell() {
       <main className="main">
         <div className="main__inner">
           <header className="page-header no-print">
-            <div>
+            <div className="min0">
               {isSub && (
                 <Link to="/copro" className="back-link">
                   ← Ma copropriété
