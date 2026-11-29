@@ -154,11 +154,7 @@ export function Wordmark({ size = 18 }: { size?: number }) {
 }
 
 export function Monogram({ size = 36 }: { size?: number }) {
-  return (
-    <span className="monogram" style={{ width: size, height: size, fontSize: size * 0.47, borderRadius: size * 0.3 }} aria-hidden>
-      M
-    </span>
-  );
+  return <img className="monogram" src="./icons/icon.svg" width={size} height={size} alt="" draggable={false} />;
 }
 
 export { cx };

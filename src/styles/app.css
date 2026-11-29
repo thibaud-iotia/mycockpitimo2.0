@@ -64,13 +64,9 @@ p {
   color: var(--brand);
 }
 .monogram {
-  display: grid;
-  place-items: center;
+  display: block;
   flex: none;
-  background: var(--grad-brand);
-  font-family: var(--font-display);
-  font-weight: 700;
-  color: #fff;
+  border-radius: 22%; /* same corners as icon.svg, for the glow */
 }
 
 /* ---------------------------------------------------------------- buttons (DS Button) */

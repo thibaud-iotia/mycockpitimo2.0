@@ -19,6 +19,7 @@
     "electron:start": "npm run build && electron .",
     "electron:pack": "npm run build && electron-builder --dir",
     "electron:dist": "npm run build && electron-builder --win --publish never",
+    "icons": "node scripts/generate-icons.mjs",
     "fixtures": "node scripts/make-fixture-pdf.mjs",
     "supabase:types": "supabase gen types typescript --local > src/data/supabase/database.types.ts",
     "lint": "eslint . --max-warnings 0"
@@ -34,7 +35,7 @@
       "output": "release"
     },
     "win": {
-      "icon": "public/icons/icon-512.png",
+      "icon": "public/icons/icon.ico",
       "target": [
         {
           "target": "nsis",

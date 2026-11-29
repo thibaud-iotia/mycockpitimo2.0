@@ -22,7 +22,7 @@ function createWindow() {
     minHeight: 600,
     title: 'Mycockpitimo',
     backgroundColor: '#F7F7FB',
-    icon: path.join(__dirname, '..', 'dist', 'icons', 'icon-512.png'),
+    icon: path.join(__dirname, '..', 'dist', 'icons', 'icon.ico'),
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
     titleBarOverlay: titleBarOverlay(true), // the first screen (sign-in) is dark
