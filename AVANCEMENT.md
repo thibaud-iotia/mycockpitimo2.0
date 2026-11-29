@@ -114,7 +114,8 @@ git push --follow-tags    # la CI teste, puis publie l'installeur
 ```
 
 `.github/workflows/ci.yml` : tests web (Ubuntu) + smoke test Electron (Windows) ; sur un tag `v*` : vérifie que le tag = version de `package.json`, crée un **brouillon** de release dans le dépôt **privé** de releases, y envoie `Mycockpitimo-Setup-<version>-win.exe` (un seul installeur x64 + ARM64), puis publie la release. Brouillon tant que l'installeur n'est pas envoyé : « latest » ne pointe jamais sur une version incomplète. Aucun artefact Actions (pas de quota de stockage).
-Prérequis : variable de dépôt `RELEASES_REPO` (ex. `compte/mycockpitimo-releases`, dépôt privé créé à la main) et secret `RELEASES_TOKEN` (jeton à accès fin, « Contents: Read and write » sur ce dépôt uniquement). Signature : `CSC_LINK` / `CSC_KEY_PASSWORD` le jour où un certificat existe.
+L'installeur utilise les mêmes variables Supabase que le site ; la publication s'arrête avant le brouillon si un réglage manque ou est invalide. Non signé : Windows SmartScreen affiche un avertissement au premier lancement.
+Prérequis : variable de dépôt `RELEASES_REPO` = `thibaud-iotia/mycockpitimo2.0-release` (dépôt privé, avec au moins un commit : GitHub refuse une release sur un dépôt vide) et secret `RELEASES_TOKEN` (jeton à accès fin, « Contents: Read and write » sur ce dépôt uniquement). Signature : `CSC_LINK` / `CSC_KEY_PASSWORD` le jour où un certificat existe.
 
 ## 5. Tests
 
