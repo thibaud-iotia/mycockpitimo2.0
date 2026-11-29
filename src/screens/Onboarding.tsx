@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCockpit, useRepo, useRepoMutation, useToast } from '@/app/providers';
+import { TitleBar } from '@/app/TitleBar';
 import { MONTHS_LONG, firstName, parseFrNumber } from '@/domain/format';
 import type { CallFrequency, OnboardingInput } from '@/domain/types';
 import { Button, Pill, Switch, Wordmark, cx } from '@/ui/primitives';
@@ -158,6 +159,7 @@ export function Onboarding() {
 
   return (
     <div className="onboarding theme-light">
+      <TitleBar dark={false} />
       <div className="onboarding__inner">
         <div className="onboarding__top">
           <Wordmark />

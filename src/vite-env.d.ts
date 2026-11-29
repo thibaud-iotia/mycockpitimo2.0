@@ -14,5 +14,11 @@ interface ImportMeta {
 
 interface Window {
   /** Exposed by electron/preload.cjs when running inside the desktop app. */
-  mycockpit?: { platform: string; isDesktop: true; printToPDF: (fileName: string) => Promise<string | null> };
+  mycockpit?: {
+    platform: string;
+    isDesktop: true;
+    printToPDF: (fileName: string) => Promise<string | null>;
+    /** Colour of the window buttons: light on a dark screen and vice versa (see app/TitleBar.tsx). */
+    setTitleBar: (dark: boolean) => void;
+  };
 }

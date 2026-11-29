@@ -1,6 +1,6 @@
 # Mycockpitimo 2.0 — choix techniques et avancement
 
-> Dernière mise à jour : 29/11/2026 (mot de passe oublié, droits SQL)
+> Dernière mise à jour : 29/11/2026 (profil modifiable, fenêtre Windows intégrée)
 > Source des maquettes : projet Claude Design « Mycockpitimo » (`Mycockpitimo.dc.html` + design system Certflix). Une copie décodée est dans `design/` pour référence.
 
 ## 1. Objectif
@@ -127,7 +127,7 @@ npm run lint              # ESLint
 npm run test:all          # typecheck + lint + unitaires + e2e web
 ```
 
-État au 29/11/2026 : **190 tests unitaires OK** (dont les migrations sur PGlite sous le rôle `authenticated`, le parseur sur la fixture et, en local, sur les vrais PDF de `docs/`), **61 e2e OK** (27 scénarios démo × 2 viewports + 7 scénarios Supabase avec serveur simulé), **1 e2e Electron OK** (inclut la lecture d'un PDF depuis `file://`), typecheck, lint et build OK.
+État au 29/11/2026 : **204 tests unitaires OK** (dont les migrations sur PGlite sous le rôle `authenticated`, le parseur sur la fixture et, en local, sur les vrais PDF de `docs/`), **65 e2e OK** (29 scénarios démo × 2 viewports + 7 scénarios Supabase avec serveur simulé), **1 e2e Electron OK** (inclut la lecture d'un PDF depuis `file://`), typecheck, lint et build OK.
 Les migrations sont rejouées à chaque `npm test` sur PGlite (`supabase/schema.test.ts` : droits, RLS, onboarding, écritures directes de l'app). Le SQL (migration + seed + RPC `complete_onboarding` et `import_charge_call`) a été exécuté avec succès sur PGlite (Postgres WASM) avec des stubs `auth`/`storage` : upsert des lots (« 12 » = « 0012 »), N-1 conservé, relevé remplacé, refus d'un autre immeuble et d'un autre utilisateur. Projet Supabase cloud créé le 29/11 (migration initiale appliquée, parcours réel encore à tester).
 
 > La migration `20261124000000_init.sql` est **en production depuis le 29/11/2026 : ne plus la modifier**. Toute évolution passe par une nouvelle migration. Une nouvelle table y reçoit sa RLS **et ses `grant`** (`20261129000000_grants.sql` : droits minimaux pour `authenticated`, aucun pour `anon`).
@@ -157,6 +157,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [x] **Assistant LLM** (Claude Opus 5.5, Edge Function `assistant`, données anonymisées, quota, repli local)
 - [x] **Mot de passe oublié** (29/11) : le lien de l'e-mail ouvre `/nouveau-mot-de-passe` (`src/screens/NewPassword.tsx`), demandé tant que le mot de passe n'est pas changé ou l'étape passée (« Continuer sans changer »), même après un rechargement. `src/data/authCallback.ts` lit le hash du lien avant le client Supabase et le routeur ; lien expiré ou refusé expliqué sur l'écran de connexion. Flux implicite voulu : PKCE exigerait d'ouvrir le lien dans le navigateur qui l'a demandé (impossible depuis Electron et la web app iPhone, où le lien s'ouvre dans le navigateur ; on revient ensuite s'y connecter). Testé avec le vrai `supabase-js` et un serveur simulé (`e2e/supabase/`), pas encore avec de vrais e-mails
 - [x] **Profil modifiable** (29/11) : nom complet (`updateProfile`, mis en file hors ligne) et mot de passe (`changePassword`, mot de passe actuel vérifié). Droit SQL limité à la colonne `profiles.full_name` (80 caractères max), migration `20261129120000_profile_name.sql`. Une session renouvelée pour le même utilisateur ne recharge plus l'écran (la saisie en cours était perdue)
+- [x] **Fenêtre Windows intégrée** (29/11) : plus de barre de titre système (`titleBarStyle: 'hidden'` + `titleBarOverlay` transparent) ; boutons natifs (Snap Layouts conservés) teintés selon l'écran affiché (`src/app/TitleBar.tsx`, IPC `set-title-bar`), bande de déplacement en haut de page, barre de défilement aux couleurs de l'app
 - [x] Nom et lots trop longs : tronqués dans la carte du menu (texte complet au survol), retour à la ligne ailleurs
 - [x] Seuil d'alerte réglable (préférence `alertThreshold`, colonne `notification_prefs.alert_threshold`)
 - [x] ESLint + CI GitHub Actions (premier passage 26/11 : typecheck, lint, tests unitaires et smoke Electron verts)

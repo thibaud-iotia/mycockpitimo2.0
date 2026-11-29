@@ -3,6 +3,7 @@ import { dateTimeLong, firstName, initials } from '@/domain/format';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Button, Monogram, Wordmark, cx } from '@/ui/primitives';
 import { NotificationBell } from './NotificationBell';
+import { TitleBar } from './TitleBar';
 import { useCockpit, useCockpitData, useRepoMutation, useSession, useTheme } from './providers';
 import { useIsDesktop } from './useIsDesktop';
 
@@ -140,6 +141,7 @@ export function AppShell() {
   const navigate = useNavigate();
   return (
     <div className={cx('shell', dark ? 'theme-dark' : 'theme-light', desktop ? 'shell--desktop' : 'shell--mobile')}>
+      <TitleBar dark={dark} />
       {desktop && <Sidebar />}
       <main className="main">
         <div className="main__inner">
@@ -174,8 +176,10 @@ export function AppShell() {
 
 // ---------------------------------------------------------------- guards
 export function Splash() {
+  const { dark } = useTheme();
   return (
     <div className="splash" aria-busy="true">
+      <TitleBar dark={dark} />
       <Monogram size={48} />
     </div>
   );
@@ -192,10 +196,12 @@ export function RequireAuth() {
 /** Loads the cockpit and redirects to onboarding while the account is not set up. */
 export function RequireCockpit({ onboarding = false }: { onboarding?: boolean }) {
   const q = useCockpit();
+  const { dark } = useTheme();
   if (q.isPending) return <Splash />;
   if (q.isError)
     return (
       <div className="splash">
+        <TitleBar dark={dark} />
         <div className="card" style={{ maxWidth: 420, textAlign: 'center' }}>
           <p>Impossible de charger vos données : {(q.error as Error).message}</p>
           <Button onClick={() => q.refetch()}>Réessayer</Button>

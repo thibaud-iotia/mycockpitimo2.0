@@ -220,6 +220,34 @@ describe('Profile: personal details', () => {
   });
 });
 
+describe('Title bar (Windows app)', () => {
+  afterEach(() => {
+    delete window.mycockpit;
+  });
+
+  it('does not exist in a browser', async () => {
+    await renderApp('/');
+    expect(await screen.findByRole('heading', { name: 'Bonjour Jean' })).toBeInTheDocument();
+    expect(screen.queryByTestId('titlebar')).not.toBeInTheDocument();
+  });
+
+  it('gives the window buttons the colour of the screen shown', async () => {
+    const setTitleBar = vi.fn();
+    window.mycockpit = { platform: 'win32', isDesktop: true, printToPDF: async () => null, setTitleBar };
+    const { user } = await renderApp('/', { signedIn: false });
+    const signIn = await screen.findByRole('button', { name: 'Se connecter' });
+    expect(setTitleBar).toHaveBeenLastCalledWith(true); // sign-in screen: always dark
+    await user.click(signIn);
+    expect(await screen.findByRole('heading', { name: 'Bonjour Jean' })).toBeInTheDocument();
+    expect(screen.getAllByTestId('titlebar')).toHaveLength(1);
+    expect(setTitleBar).toHaveBeenLastCalledWith(false);
+    await user.click(screen.getByRole('button', { name: /thème sombre/ }));
+    expect(setTitleBar).toHaveBeenLastCalledWith(true);
+    await user.click(screen.getByRole('button', { name: /thème clair/ }));
+    expect(setTitleBar).toHaveBeenLastCalledWith(false);
+  });
+});
+
 describe('Onboarding validation', () => {
   const ok = {
     copro: 'Le Clos',

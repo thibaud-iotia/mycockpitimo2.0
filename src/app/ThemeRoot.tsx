@@ -8,5 +8,8 @@ export function ThemeRoot() {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#08080C' : '#F7F7FB');
   }, [dark]);
+  useEffect(() => {
+    if (window.mycockpit) document.documentElement.dataset.app = 'desktop';
+  }, []);
   return null;
 }

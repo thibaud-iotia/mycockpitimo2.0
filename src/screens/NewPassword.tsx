@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Splash } from '@/app/AppShell';
 import { useRepo, useSession, useToast } from '@/app/providers';
+import { TitleBar } from '@/app/TitleBar';
 import { MIN_PASSWORD, PASSWORD_TOO_SHORT } from '@/data/repository';
 import { Button, Monogram, Wordmark } from '@/ui/primitives';
 
@@ -39,6 +40,7 @@ export function NewPassword() {
 
   return (
     <div className="login theme-dark">
+      <TitleBar dark />
       <div className="login__inner">
         <div className="login__intro">
           <Monogram size={48} />

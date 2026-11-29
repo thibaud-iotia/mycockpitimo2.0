@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useRepo, useSession, useToast } from '@/app/providers';
+import { TitleBar } from '@/app/TitleBar';
 import { DEMO_EMAIL, DEMO_PASSWORD } from '@/data/seed';
 import { Button, Monogram, Wordmark } from '@/ui/primitives';
 
@@ -60,6 +61,7 @@ export function Login() {
 
   return (
     <div className="login theme-dark">
+      <TitleBar dark />
       <div className="login__inner">
         <div className="login__intro">
           <Monogram size={48} />
