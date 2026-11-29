@@ -324,6 +324,7 @@ describe('Supabase password recovery', () => {
       },
       updateUser: vi.fn(async (_: unknown): Promise<{ error: { code?: string; message: string } | null }> => ({ error: null })),
       signInWithPassword: vi.fn(async (_: unknown): Promise<{ data: { user: unknown }; error: { code?: string; name?: string; message: string } | null }> => ({ data: { user }, error: null })),
+      signUp: vi.fn(async (_: unknown) => ({ data: { user, session: {} }, error: null })),
       resetPasswordForEmail: vi.fn(async () => ({ error: null })),
       signOut: async () => ({ error: null }),
     };
@@ -370,6 +371,16 @@ describe('Supabase password recovery', () => {
     await repo.changePassword('ancien', 'nouveau');
     expect(auth.signInWithPassword).toHaveBeenLastCalledWith({ email: 'a@b.fr', password: 'ancien' });
     expect(auth.updateUser).toHaveBeenLastCalledWith({ password: 'nouveau', current_password: 'ancien' });
+  });
+
+  it('sends the name with the sign-up, for the profile created by the database', async () => {
+    const { auth, repo } = setup(null);
+    await repo.signUp('a@b.fr', 'secret', { fullName: 'Marie Curie' });
+    expect(auth.signUp).toHaveBeenCalledWith({
+      email: 'a@b.fr',
+      password: 'secret',
+      options: { emailRedirectTo: window.location.origin + '/', data: { full_name: 'Marie Curie' } },
+    });
   });
 
   it('needs a session to change the password from the app', async () => {

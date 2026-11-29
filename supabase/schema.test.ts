@@ -80,6 +80,12 @@ describe.each([
     expect(await as(ALICE, 'select id from charge_calls')).toHaveLength(4);
   });
 
+  it('copies the name given at sign-up to the profile', async () => {
+    const id = '33333333-3333-4333-8333-333333333333';
+    await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values ('${id}', 'carla@example.com', '{"full_name":"Carla Dupont"}')`);
+    expect(await as(id, 'select full_name, email from profiles')).toEqual([{ full_name: 'Carla Dupont', email: 'carla@example.com' }]);
+  });
+
   it('lets a user change their own name, nothing else of their profile', async () => {
     await as(BOB, `update profiles set full_name = 'Bob Martin' where id = '${BOB}'`);
     await as(BOB, `update profiles set full_name = 'Pirate' where id = '${ALICE}'`); // hidden by RLS: no row updated

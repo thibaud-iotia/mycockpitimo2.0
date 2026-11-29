@@ -19,14 +19,6 @@ const DATA_KEY = 'mci_demo_data_v2';
 const ARCHIVE_KEY = 'mci_demo_archive_v2';
 const SESSION_KEY = 'mci_demo_session_v1';
 
-const nameFromEmail = (email: string) =>
-  email
-    .split('@')[0]!
-    .split(/[._-]+/)
-    .filter(Boolean)
-    .map((w) => w[0]!.toUpperCase() + w.slice(1))
-    .join(' ') || 'Copropriétaire';
-
 let idCounter = 0;
 const newId = (p: string) => `${p}-${Date.now().toString(36)}-${(idCounter++).toString(36)}`;
 
@@ -113,12 +105,12 @@ export class DemoRepository implements Repository {
     this.emit(s);
     return s;
   }
-  async signUp(email: string, password: string): Promise<Session> {
+  async signUp(email: string, password: string, profile: ProfileInput): Promise<Session> {
     this.validate(email, password);
     const fresh = createSeed();
     fresh.onboarded = false;
     this.store.remove(ARCHIVE_KEY);
-    fresh.profile = { ...fresh.profile, email, fullName: nameFromEmail(email) };
+    fresh.profile = { ...fresh.profile, email, ...profile };
     this.write(fresh);
     return this.signIn(email, password);
   }

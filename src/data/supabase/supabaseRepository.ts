@@ -396,8 +396,13 @@ export class SupabaseRepository implements Repository {
     this.linkError = null;
     return this.toSession(data.user)!;
   }
-  async signUp(email: string, password: string) {
-    const { data, error } = await this.sb.auth.signUp({ email, password, options: { emailRedirectTo: emailRedirectUrl(window.location) } });
+  async signUp(email: string, password: string, profile: ProfileInput) {
+    // The sign-up trigger of the database (handle_new_user) copies full_name to the profile.
+    const { data, error } = await this.sb.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: emailRedirectUrl(window.location), data: { full_name: profile.fullName } },
+    });
     if (error || !data.user) throw new AuthError(error ? authErrorMessage(error) : 'Inscription impossible.');
     if (!data.session) throw new AuthError('Vérifiez votre boîte mail pour confirmer votre compte, puis connectez-vous.');
     this.linkError = null;

@@ -56,7 +56,7 @@ describe('DemoRepository', () => {
 
   it('creates a fresh, not-onboarded account on sign-up, then onboards it', async () => {
     const repo = make();
-    await repo.signUp('marie.curie@example.com', 'secret12');
+    await repo.signUp('marie.curie@example.com', 'secret12', { fullName: 'Marie Curie' });
     let c = await repo.getCockpit();
     expect(c.onboarded).toBe(false);
     expect(c.profile.fullName).toBe('Marie Curie');

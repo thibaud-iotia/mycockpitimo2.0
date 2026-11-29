@@ -31,6 +31,10 @@ test.describe('Authentification', () => {
     await page.goto('./#/connexion');
     await page.getByLabel('Adresse e-mail').fill('marie.curie@example.com');
     await page.getByRole('button', { name: 'Créer un compte' }).click();
+    await page.getByRole('button', { name: 'Créer mon compte' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Indiquez votre nom.');
+    await page.getByLabel('Nom complet').fill('Marie Curie');
+    await page.getByRole('button', { name: 'Créer mon compte' }).click();
     await expect(page.getByText('Étape 1 sur 4 · Copropriété')).toBeVisible();
 
     await page.getByLabel('Nom de la copropriété').fill('');

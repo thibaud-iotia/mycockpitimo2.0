@@ -42,7 +42,7 @@ export interface Repository {
   getSession(): Promise<Session | null>;
   onAuthChange(cb: (s: Session | null) => void): () => void;
   signIn(email: string, password: string): Promise<Session>;
-  signUp(email: string, password: string): Promise<Session>;
+  signUp(email: string, password: string, profile: ProfileInput): Promise<Session>;
   signOut(): Promise<void>;
   resetPassword(email: string): Promise<void>;
   /** Set the password of the signed-in user; ends the recovery. */

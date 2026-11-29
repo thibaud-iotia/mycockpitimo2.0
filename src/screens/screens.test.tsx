@@ -25,9 +25,33 @@ describe('Login', () => {
   });
 
   it('creates an account and starts onboarding', async () => {
-    const { user } = await renderApp('/connexion', { signedIn: false });
+    const { user, repo } = await renderApp('/connexion', { signedIn: false });
     await user.click(await screen.findByRole('button', { name: 'Créer un compte' }));
+    expect(screen.getByRole('heading', { name: 'Créer un compte' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mot de passe oublié ?' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Créer mon compte' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Indiquez votre nom.');
+    expect(await repo.getSession()).toBeNull();
+
+    await user.type(screen.getByLabelText('Nom complet'), ' Marie  Curie ');
+    await user.click(screen.getByRole('button', { name: 'Créer mon compte' }));
     expect(await screen.findByText('Étape 1 sur 4 · Copropriété')).toBeInTheDocument();
+    expect((await repo.getCockpit()).profile.fullName).toBe('Marie Curie');
+  });
+
+  it('comes back from the sign-up form, and explains a refused sign-up', async () => {
+    const { user, repo } = await renderApp('/connexion', { signedIn: false });
+    vi.spyOn(repo, 'signUp').mockRejectedValueOnce(new Error('Vérifiez votre boîte mail'));
+    await user.click(await screen.findByRole('button', { name: 'Créer un compte' }));
+    await user.type(screen.getByLabelText('Nom complet'), 'Marie Curie');
+    await user.click(screen.getByRole('button', { name: 'Créer mon compte' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vérifiez votre boîte mail');
+
+    await user.click(screen.getByRole('button', { name: "J'ai déjà un compte" }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Nom complet')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    expect(await screen.findByRole('heading', { name: 'Bonjour Jean' })).toBeInTheDocument();
   });
 });
 
