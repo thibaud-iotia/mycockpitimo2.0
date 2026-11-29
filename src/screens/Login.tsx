@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useRepo, useSession, useToast } from '@/app/providers';
 import { DEMO_EMAIL, DEMO_PASSWORD } from '@/data/seed';
@@ -14,6 +14,15 @@ export function Login() {
   const [password, setPassword] = useState(demo ? DEMO_PASSWORD : '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'in' | 'up' | null>(null);
+
+  // The app was opened by an e-mail link that failed (expired, already used…).
+  useEffect(() => {
+    let alive = true;
+    void repo.getLinkError().then((e) => alive && e && setError(e));
+    return () => {
+      alive = false;
+    };
+  }, [repo]);
 
   if (session && !busy) return <Navigate to="/" replace />;
 
@@ -40,6 +49,7 @@ export function Login() {
   };
 
   const forgot = async () => {
+    setError('');
     try {
       await repo.resetPassword(email.trim());
       say('Lien de réinitialisation envoyé à ' + email.trim());

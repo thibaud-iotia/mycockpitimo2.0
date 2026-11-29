@@ -185,6 +185,7 @@ export function RequireAuth() {
   const { session, loading } = useSession();
   if (loading) return <Splash />;
   if (!session) return <Navigate to="/connexion" replace />;
+  if (session.recovery) return <Navigate to="/nouveau-mot-de-passe" replace />;
   return <Outlet />;
 }
 

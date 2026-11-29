@@ -10,7 +10,7 @@ import type { ParsedChargeCall } from '@/domain/import';
 import { buildSchedule, fiscalYearOf } from '@/domain/schedule';
 import { buildIncident } from '@/domain/pendingOps';
 import type { ChatMessage, Cockpit, NewIncident, NotificationPrefs, OnboardingInput, Rsvp, VoteChoice } from '@/domain/types';
-import { AuthError, type ImportResult, type ProgressFn, type Repository, type Session } from './repository';
+import { AuthError, MIN_PASSWORD, PASSWORD_TOO_SHORT, type ImportResult, type ProgressFn, type Repository, type Session } from './repository';
 import { createSeed } from './seed';
 import { safeStorage, type KeyValueStore } from './storage';
 
@@ -100,7 +100,10 @@ export class DemoRepository implements Repository {
   }
   private validate(email: string, password: string) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AuthError('Adresse e-mail invalide.');
-    if (password.length < 6) throw new AuthError('Le mot de passe doit contenir au moins 6 caractères.');
+    this.validatePassword(password);
+  }
+  private validatePassword(password: string) {
+    if (password.length < MIN_PASSWORD) throw new AuthError(PASSWORD_TOO_SHORT);
   }
   async signIn(email: string, password: string): Promise<Session> {
     this.validate(email, password);
@@ -124,6 +127,14 @@ export class DemoRepository implements Repository {
   }
   async resetPassword(email: string) {
     if (!email.includes('@')) throw new AuthError('Adresse e-mail invalide.');
+  }
+  // No e-mail in demo mode, hence no recovery link: any valid password is accepted at sign-in.
+  async updatePassword(password: string) {
+    this.validatePassword(password);
+  }
+  async skipRecovery() {}
+  async getLinkError() {
+    return null;
   }
 
   // ---------- data ----------

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { LINK_EXPIRED, LINK_UNVERIFIED, type AuthCallback } from '../authCallback';
 import { memoryBlobStore } from '../blobStore';
 import { createRepository } from '../index';
 import { OfflineFiles } from '../offlineFiles';
@@ -14,7 +15,7 @@ const readText = (b: Blob) =>
 import { createSeed } from '@/data/seed';
 import type { ParsedChargeCall } from '@/domain/import';
 import { planImport } from '@/domain/import/apply';
-import { emptyCockpit, SupabaseRepository, mapAccount, mapCall, mapDocument, mapIncident, mapLine, mapLot, mapResolution, toImportPayload } from './supabaseRepository';
+import { emptyCockpit, RECOVERY_KEY, SupabaseRepository, mapAccount, mapCall, mapDocument, mapIncident, mapLine, mapLot, mapResolution, toImportPayload } from './supabaseRepository';
 
 describe('Supabase row mappers', () => {
   it('maps numeric columns returned as strings by PostgREST', () => {
@@ -290,5 +291,79 @@ describe('Supabase offline queue', () => {
     await repo.signOut();
     expect(kv.get('mci_pending_ops')).toBeNull();
     expect(sb.sent).toEqual([]);
+  });
+});
+
+describe('Supabase password recovery', () => {
+  const user = { id: 'u1', email: 'a@b.fr' };
+  const setup = (callback: AuthCallback | null, { initError = null as { message: string } | null, signedIn = true } = {}) => {
+    const kv = memoryStore();
+    const emit: { fn: (event: string, s: unknown) => void } = { fn: () => {} };
+    const auth = {
+      initialize: vi.fn(async () => ({ error: initError })),
+      getSession: async () => ({ data: { session: signedIn ? { user } : null } }),
+      onAuthStateChange: (fn: (event: string, s: unknown) => void) => {
+        emit.fn = fn;
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      },
+      updateUser: vi.fn(async (_: unknown): Promise<{ error: { code?: string; message: string } | null }> => ({ error: null })),
+      signInWithPassword: async () => ({ data: { user }, error: null }),
+      resetPasswordForEmail: vi.fn(async () => ({ error: null })),
+      signOut: async () => ({ error: null }),
+    };
+    const offline = new OfflineFiles(kv, memoryBlobStore(), 'k');
+    return { kv, auth, emit, repo: new SupabaseRepository({ auth } as unknown as SupabaseClient, { kv, offline, callback }) };
+  };
+  const recovery: AuthCallback = { kind: 'session', type: 'recovery' };
+
+  it('marks the session until a new password is saved, then tells the app', async () => {
+    const { kv, auth, emit, repo } = setup(recovery);
+    const seen: unknown[] = [];
+    repo.onAuthChange((x) => seen.push(x));
+    // Event fired before getSession() was ever called: must not let the app open meanwhile.
+    emit.fn('INITIAL_SESSION', { user });
+    await vi.waitFor(() => expect(seen).toEqual([{ userId: 'u1', email: 'a@b.fr', recovery: true }]));
+    expect(await repo.getSession()).toMatchObject({ recovery: true });
+    expect(auth.initialize).toHaveBeenCalledTimes(1);
+
+    await expect(repo.updatePassword('abc')).rejects.toThrow('au moins 6 caractères');
+    auth.updateUser.mockResolvedValueOnce({ error: { code: 'same_password', message: 'x' } });
+    await expect(repo.updatePassword('ancien')).rejects.toThrow("différent de l'ancien");
+    expect(kv.get(RECOVERY_KEY)).toBe('u1');
+
+    await repo.updatePassword('nouveau');
+    expect(auth.updateUser).toHaveBeenLastCalledWith({ password: 'nouveau' });
+    expect(seen.at(-1)).toEqual({ userId: 'u1', email: 'a@b.fr' });
+    expect(kv.get(RECOVERY_KEY)).toBeNull();
+  });
+
+  it('is limited to the user of the link and ends at sign-in and sign-out', async () => {
+    const { kv, repo } = setup(null);
+    kv.set(RECOVERY_KEY, 'someone-else');
+    expect(await repo.getSession()).toEqual({ userId: 'u1', email: 'a@b.fr' });
+    kv.set(RECOVERY_KEY, 'u1');
+    expect(await repo.signIn('a@b.fr', 'secret')).toEqual({ userId: 'u1', email: 'a@b.fr' });
+    kv.set(RECOVERY_KEY, 'u1');
+    await repo.signOut();
+    expect(kv.get(RECOVERY_KEY)).toBeNull();
+  });
+
+  it('asks nothing after an e-mail confirmation link', async () => {
+    const { repo } = setup({ kind: 'session', type: 'signup' });
+    expect(await repo.getSession()).toEqual({ userId: 'u1', email: 'a@b.fr' });
+  });
+
+  it('never mistakes an existing session for the one of a link that failed', async () => {
+    const { repo } = setup(recovery, { initError: { message: 'invalid JWT' } });
+    expect(await repo.getSession()).toEqual({ userId: 'u1', email: 'a@b.fr' });
+    expect(await repo.getLinkError()).toBe(LINK_UNVERIFIED);
+  });
+
+  it('explains an expired link until a new one is asked for', async () => {
+    const { auth, repo } = setup({ kind: 'error', code: 'otp_expired' }, { signedIn: false });
+    expect(await repo.getLinkError()).toBe(LINK_EXPIRED);
+    await repo.resetPassword('a@b.fr');
+    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('a@b.fr', { redirectTo: window.location.origin + '/' });
+    expect(await repo.getLinkError()).toBeNull();
   });
 });

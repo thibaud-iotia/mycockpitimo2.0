@@ -1,6 +1,6 @@
 # Mycockpitimo 2.0 — choix techniques et avancement
 
-> Dernière mise à jour : 26/11/2026 (exercice décalé, CI, ESLint, assistant LLM)
+> Dernière mise à jour : 29/11/2026 (mot de passe oublié)
 > Source des maquettes : projet Claude Design « Mycockpitimo » (`Mycockpitimo.dc.html` + design system Certflix). Une copie décodée est dans `design/` pour référence.
 
 ## 1. Objectif
@@ -78,7 +78,7 @@ src/
 electron/     main.cjs, preload.cjs
 supabase/     migrations (schéma + RLS + storage + RPC onboarding/import), seed.sql, config.toml,
               functions/assistant (Claude ; core.ts testé sous Node), functions/parse-charge-call (stub, repli serveur)
-e2e/          Playwright web (desktop + mobile) ; fixtures/appel-timci-demo.pdf (appel fictif généré par scripts/make-fixture-pdf.mjs)
+e2e/          Playwright web (desktop + mobile ; supabase/ = build Supabase, serveur simulé) ; fixtures/appel-timci-demo.pdf (appel fictif généré par scripts/make-fixture-pdf.mjs)
 e2e-electron/ Playwright Electron
 scripts/      generate-icons.mjs (PNG depuis le SVG), serve-dist.mjs (serveur statique des e2e), make-fixture-pdf.mjs (npm run fixtures)
 docs/         vrais appels de fonds pour les tests locaux — **ignorés par git** (données personnelles)
@@ -126,7 +126,7 @@ npm run lint              # ESLint
 npm run test:all          # typecheck + lint + unitaires + e2e web
 ```
 
-État au 25/11/2026 : **111 tests unitaires OK** (dont le parseur sur la fixture et, en local, sur les vrais PDF de `docs/`), **44 e2e OK** (22 scénarios × 2 viewports, dont l'import du PDF de démo), **1 e2e Electron OK** (inclut la lecture d'un PDF depuis `file://`), typecheck OK, build OK.
+État au 29/11/2026 : **180 tests unitaires OK** (dont le parseur sur la fixture et, en local, sur les vrais PDF de `docs/`), **61 e2e OK** (27 scénarios démo × 2 viewports + 7 scénarios Supabase avec serveur simulé), **1 e2e Electron OK** (inclut la lecture d'un PDF depuis `file://`), typecheck, lint et build OK.
 Le SQL (migration + seed + RPC `complete_onboarding` et `import_charge_call`) a été exécuté avec succès sur PGlite (Postgres WASM) avec des stubs `auth`/`storage` : upsert des lots (« 12 » = « 0012 »), N-1 conservé, relevé remplacé, refus d'un autre immeuble et d'un autre utilisateur. Pas encore testé contre une vraie stack Supabase.
 
 > La migration `20261124000000_init.sql` a été **modifiée sur place** (comptes copropriétaire, lots multiples, relevé) : elle n'a jamais été déployée. Une fois en production, toute évolution passera par une nouvelle migration.
@@ -137,7 +137,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 
 ### Fait
 - [x] Import de la maquette Claude Design + design system (tokens, composants utilisés)
-- [x] Les 13 écrans : connexion, onboarding 4 étapes (validation), accueil, analyse (filtres, comparaison N-1, détail), import (fichier/photo, progression, historique, raccourci iPhone), paiements (échéancier, graphique), copro (hub, santé, fonds ALUR, répartition), assistant, documents (recherche, catégories, hors ligne par appareil), AG (présence, votes, impact personnel), signalements (catégorie, lieu, photo, suivi), tendances (historique, évolution, comparaison), profil (préférences, export RGPD JSON, déconnexion)
+- [x] Les 13 écrans de la maquette : connexion, onboarding 4 étapes (validation), accueil, analyse (filtres, comparaison N-1, détail), import (fichier/photo, progression, historique, raccourci iPhone), paiements (échéancier, graphique), copro (hub, santé, fonds ALUR, répartition), assistant, documents (recherche, catégories, hors ligne par appareil), AG (présence, votes, impact personnel), signalements (catégorie, lieu, photo, suivi), tendances (historique, évolution, comparaison), profil (préférences, export RGPD JSON, déconnexion)
 - [x] Responsive : barre latérale ≥ 900 px, barre d'onglets en dessous (zones sûres iPhone)
 - [x] Thème clair/sombre mémorisé
 - [x] Mode démo hors ligne + persistance locale
@@ -154,6 +154,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [x] **Notifications** (décision 26/11 : calculées sur l'appareil, app ouverte, pas de push / e-mail / processus résident) : cloche avec compteur et panneau (`src/domain/notifications.ts`, `src/app/notifications.ts`) — rappels J-7 et J-1, échéance en retard, écarts significatifs du dernier appel, AG à 14 jours (selon les préférences du Profil). Notification système (navigateur, PWA via le service worker, Windows via Electron avec AppUserModelID) une seule fois par rappel, après autorisation (bouton « Activer » dans le Profil). États « lu » / « déjà affiché » par appareil (localStorage). iPhone : pas de notification système hors push, la cloche suffit
 - [x] **Paiement (v1)** : cases à cocher dans l'échéancier (prochaine échéance par défaut) + « Payer » ; « Payer maintenant » (accueil) règle le montant dû. Les échéances passent « Payé », le montant dû baisse et une ligne « Paiement enregistré dans Mycockpitimo » est ajoutée au relevé (`recordPayment`, RPC `record_payment`). Aucun argent ne circule
 - [x] **Assistant LLM** (Claude Opus 5.5, Edge Function `assistant`, données anonymisées, quota, repli local)
+- [x] **Mot de passe oublié** (29/11) : le lien de l'e-mail ouvre `/nouveau-mot-de-passe` (`src/screens/NewPassword.tsx`), demandé tant que le mot de passe n'est pas changé ou l'étape passée (« Continuer sans changer »), même après un rechargement. `src/data/authCallback.ts` lit le hash du lien avant le client Supabase et le routeur ; lien expiré ou refusé expliqué sur l'écran de connexion. Flux implicite voulu : PKCE exigerait d'ouvrir le lien dans le navigateur qui l'a demandé (impossible depuis Electron et la web app iPhone, où le lien s'ouvre dans le navigateur ; on revient ensuite s'y connecter). Testé avec le vrai `supabase-js` et un serveur simulé (`e2e/supabase/`), pas encore avec de vrais e-mails
 - [x] Seuil d'alerte réglable (préférence `alertThreshold`, colonne `notification_prefs.alert_threshold`)
 - [x] ESLint + CI GitHub Actions (premier passage 26/11 : typecheck, lint, tests unitaires et smoke Electron verts)
 - [x] **Exercice décalé** (ex. octobre → septembre) : détecté à l'import, échéancier, libellés « 2025/2026 », RPC Supabase (`fiscal`, `schedule` dans la charge utile ; bascule d'exercice côté serveur)
@@ -171,7 +172,7 @@ Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieu
 - [x] File d'attente hors ligne (Supabase) : paiement, budget, AG, présence, votes, signalement sans photo, préférences, messages de l'assistant et suppression de document sont gardés sur l'appareil (`src/data/offlineQueue.ts`), affichés tout de suite (`src/domain/pendingOps.ts`) et envoyés dans l'ordre au retour du réseau. Ids créés sur l'appareil et `record_payment(..., p_request_id)` : un envoi rejoué n'est compté qu'une fois. Refus du serveur signalés dans un bandeau. Les envois de fichiers (import, document, photo) demandent la connexion
 - [ ] Signature du binaire Windows (certificat de signature de code) et mises à jour automatiques
 - [x] GitHub : dépôt `thibaud-iotia/mycockpitimo2.0` créé, Pages activé (27/11) ⇒ https://thibaud-iotia.github.io/mycockpitimo2.0/ (premier déploiement au prochain push). Job CI web épinglé sur `ubuntu-24.04` (installation Playwright en échec sur `ubuntu-latest`)
-- [ ] GitHub : dépôt privé de releases (+ `RELEASES_REPO`, `RELEASES_TOKEN`), renseigner les variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (vides ⇒ site en mode démo) et ajouter l'URL Pages dans Supabase Auth (Site URL / Redirect URLs)
+- [ ] GitHub : dépôt privé de releases (+ `RELEASES_REPO`, `RELEASES_TOKEN`), renseigner les variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (vides ⇒ site en mode démo) et ajouter l'URL Pages dans Supabase Auth (Site URL `https://thibaud-iotia.github.io/mycockpitimo2.0/` ; Redirect URLs : la même suivie de `**`, et `http://localhost:5173/**`) ; SMTP à prévoir avant de vrais utilisateurs (envoi intégré de Supabase très limité)
 - [ ] Générer les types Supabase (`npm run supabase:types`) une fois la stack lancée
 
 ## 7. Questions ouvertes

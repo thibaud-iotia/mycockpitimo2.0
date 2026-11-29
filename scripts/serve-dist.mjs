@@ -1,10 +1,10 @@
-// Minimal static server for the built app (used by Playwright). Usage: node scripts/serve-dist.mjs [port]
+// Minimal static server for the built app (used by Playwright). Usage: node scripts/serve-dist.mjs [port] [dir]
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(fileURLToPath(new URL('../dist/', import.meta.url)));
+const root = resolve(fileURLToPath(new URL(`../${process.argv[3] ?? 'dist'}/`, import.meta.url)));
 const port = Number(process.argv[2] ?? 4173);
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -25,4 +25,4 @@ createServer(async (req, res) => {
   } catch (e) {
     res.writeHead(e.code === 'EACCES' ? 403 : 404).end('Not found');
   }
-}).listen(port, '127.0.0.1', () => console.log(`serving dist on http://127.0.0.1:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`serving ${process.argv[3] ?? 'dist'} on http://127.0.0.1:${port}`));

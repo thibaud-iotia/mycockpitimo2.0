@@ -26,10 +26,11 @@ import type {
   Rsvp,
   VoteChoice,
 } from '@/domain/types';
+import { authErrorMessage, emailRedirectUrl, LINK_EXPIRED, LINK_UNVERIFIED, type AuthCallback } from '../authCallback';
 import { indexedDbBlobStore } from '../blobStore';
 import { OfflineFiles } from '../offlineFiles';
 import { OfflineQueue, type QueuedOp } from '../offlineQueue';
-import { AuthError, type ImportResult, type ProgressFn, type Repository, type Session } from '../repository';
+import { AuthError, MIN_PASSWORD, PASSWORD_TOO_SHORT, type ImportResult, type ProgressFn, type Repository, type Session } from '../repository';
 import { isNetworkError, loadWithSnapshot, SNAPSHOT_KEY } from '../snapshot';
 import { safeStorage, type KeyValueStore } from '../storage';
 
@@ -198,8 +199,10 @@ const must = <T>(res: { data: T | null; error: { message: string } | null }): T 
   return res.data as T;
 };
 
-const toSession = (u: { id: string; email?: string | null } | null | undefined): Session | null =>
-  u ? { userId: u.id, email: u.email ?? '' } : null;
+type AuthUser = { id: string; email?: string | null } | null | undefined;
+
+/** User who opened a recovery link and has not chosen a password yet (survives a reload). */
+export const RECOVERY_KEY = 'mci_recovery';
 
 const OTHER_BUILDING = 'Cet appel concerne un autre immeuble que votre copropriété.';
 
@@ -211,14 +214,19 @@ export class SupabaseRepository implements Repository {
   private offline: OfflineFiles;
   private queue: OfflineQueue;
   private flushing: Promise<void> | null = null;
+  private callback: AuthCallback | null;
+  private settling: Promise<void> | null = null;
+  private linkError: string | null = null;
+  private authListeners = new Set<(s: Session | null) => void>();
 
   constructor(
     private sb: SupabaseClient,
-    opts: { kv?: KeyValueStore; offline?: OfflineFiles } = {},
+    opts: { kv?: KeyValueStore; offline?: OfflineFiles; callback?: AuthCallback | null } = {},
   ) {
     this.kv = opts.kv ?? safeStorage();
     this.offline = opts.offline ?? new OfflineFiles(this.kv, indexedDbBlobStore({ strict: true }), 'mci_offline_docs_sb');
     this.queue = new OfflineQueue(this.kv);
+    this.callback = opts.callback ?? null;
   }
 
   // ---------- offline queue ----------
@@ -327,36 +335,98 @@ export class SupabaseRepository implements Repository {
   }
 
   // ---------- auth ----------
-  async getSession() {
+  private toSession(u: AuthUser): Session | null {
+    if (!u) return null;
+    return { userId: u.id, email: u.email ?? '', ...(this.kv.get(RECOVERY_KEY) === u.id ? { recovery: true } : {}) };
+  }
+  private async currentSession() {
     const { data } = await this.sb.auth.getSession();
-    return toSession(data.session?.user);
+    return this.toSession(data.session?.user);
+  }
+  /** Outcome of the e-mail link that opened the app, settled once, before any session is reported. */
+  private settle(): Promise<void> {
+    return (this.settling ??= this.readCallback());
+  }
+  private async readCallback() {
+    if (!this.callback) return;
+    if (this.callback.kind === 'error') {
+      this.linkError = this.callback.code === 'otp_expired' ? LINK_EXPIRED : LINK_UNVERIFIED;
+      return;
+    }
+    // The client reads the session from the URL by itself; this only waits for the result.
+    const { error } = await this.sb.auth.initialize();
+    if (error) {
+      this.linkError = LINK_UNVERIFIED;
+    } else if (this.callback.type === 'recovery') {
+      const { data } = await this.sb.auth.getSession();
+      if (data.session) this.kv.set(RECOVERY_KEY, data.session.user.id);
+    }
+  }
+  private async endRecovery() {
+    this.kv.remove(RECOVERY_KEY);
+    const session = await this.currentSession();
+    this.authListeners.forEach((cb) => cb(session));
+  }
+
+  async getSession() {
+    await this.settle();
+    return this.currentSession();
   }
   onAuthChange(cb: (s: Session | null) => void) {
-    const { data } = this.sb.auth.onAuthStateChange((_e, s) => cb(toSession(s?.user)));
-    return () => data.subscription.unsubscribe();
+    this.authListeners.add(cb);
+    const { data } = this.sb.auth.onAuthStateChange(
+      (_e, s) =>
+        void this.settle().then(() => {
+          if (this.authListeners.has(cb)) cb(this.toSession(s?.user));
+        }),
+    );
+    return () => {
+      this.authListeners.delete(cb);
+      data.subscription.unsubscribe();
+    };
   }
   async signIn(email: string, password: string) {
+    this.kv.remove(RECOVERY_KEY); // signing in with the password: nothing to recover any more
     const { data, error } = await this.sb.auth.signInWithPassword({ email, password });
     if (error || !data.user) throw new AuthError(error?.message === 'Invalid login credentials' ? 'Identifiants incorrects.' : (error?.message ?? 'Connexion impossible.'));
-    return toSession(data.user)!;
+    this.linkError = null;
+    return this.toSession(data.user)!;
   }
   async signUp(email: string, password: string) {
-    const { data, error } = await this.sb.auth.signUp({ email, password });
-    if (error || !data.user) throw new AuthError(error?.message ?? 'Inscription impossible.');
+    const { data, error } = await this.sb.auth.signUp({ email, password, options: { emailRedirectTo: emailRedirectUrl(window.location) } });
+    if (error || !data.user) throw new AuthError(error ? authErrorMessage(error) : 'Inscription impossible.');
     if (!data.session) throw new AuthError('Vérifiez votre boîte mail pour confirmer votre compte, puis connectez-vous.');
-    return toSession(data.user)!;
+    this.linkError = null;
+    return this.toSession(data.user)!;
   }
   async signOut() {
     // Nothing of the account stays on a shared device: offline documents and the cached snapshot go first.
     this.kv.remove(SNAPSHOT_KEY);
+    this.kv.remove(RECOVERY_KEY);
+    this.linkError = null;
     const id = (await this.sb.auth.getSession()).data.session?.user.id;
     if (id) this.queue.clear(id);
     await this.offline.clear();
     await this.sb.auth.signOut();
   }
   async resetPassword(email: string) {
-    const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname + '#/login' });
-    if (error) throw new AuthError(error.message);
+    if (!email.includes('@')) throw new AuthError('Adresse e-mail invalide.');
+    const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: emailRedirectUrl(window.location) });
+    if (error) throw new AuthError(authErrorMessage(error));
+    this.linkError = null;
+  }
+  async updatePassword(password: string) {
+    if (password.length < MIN_PASSWORD) throw new AuthError(PASSWORD_TOO_SHORT);
+    const { error } = await this.sb.auth.updateUser({ password });
+    if (error) throw new AuthError(authErrorMessage(error));
+    await this.endRecovery();
+  }
+  async skipRecovery() {
+    await this.endRecovery();
+  }
+  async getLinkError() {
+    await this.settle();
+    return this.linkError;
   }
 
   // ---------- data ----------

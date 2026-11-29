@@ -11,6 +11,7 @@ import { Home } from '@/screens/Home';
 import { Import } from '@/screens/Import';
 import { Incidents } from '@/screens/Incidents';
 import { Login } from '@/screens/Login';
+import { NewPassword } from '@/screens/NewPassword';
 import { Onboarding } from '@/screens/Onboarding';
 import { Payments } from '@/screens/Payments';
 import { Profile } from '@/screens/Profile';
@@ -26,6 +27,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/connexion" element={<Login />} />
+      <Route path="/nouveau-mot-de-passe" element={<NewPassword />} />
       <Route element={<RequireAuth />}>
         <Route element={<RequireCockpit onboarding />}>
           <Route path="/bienvenue" element={<Onboarding />} />

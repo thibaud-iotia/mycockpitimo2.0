@@ -18,6 +18,8 @@ import type {
 export interface Session {
   userId: string;
   email: string;
+  /** Opened by a « mot de passe oublié » link: the app asks for a new password first. */
+  recovery?: boolean;
 }
 
 export interface ImportResult {
@@ -42,6 +44,12 @@ export interface Repository {
   signUp(email: string, password: string): Promise<Session>;
   signOut(): Promise<void>;
   resetPassword(email: string): Promise<void>;
+  /** Set the password of the signed-in user; ends the recovery. */
+  updatePassword(password: string): Promise<void>;
+  /** Go on with the session of the recovery link, password unchanged. */
+  skipRecovery(): Promise<void>;
+  /** Why the e-mail link that opened the app failed, if it did. */
+  getLinkError(): Promise<string | null>;
 
   getCockpit(): Promise<Cockpit>;
   completeOnboarding(input: OnboardingInput): Promise<void>;
@@ -86,3 +94,7 @@ export interface Repository {
 }
 
 export class AuthError extends Error {}
+
+/** Same rule as Supabase's default, which has the last word (`weak_password`). */
+export const MIN_PASSWORD = 6;
+export const PASSWORD_TOO_SHORT = `Le mot de passe doit contenir au moins ${MIN_PASSWORD} caractères.`;
