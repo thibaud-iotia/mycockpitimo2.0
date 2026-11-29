@@ -145,6 +145,29 @@ test.describe('Ma copropriété', () => {
     await expect(page.getByText('vous 24,9')).toBeVisible();
   });
 
+  test('profil : nom et mot de passe modifiables', async ({ page, app }) => {
+    await page.goto('./#/profil');
+    await page.getByRole('button', { name: 'Modifier mon nom' }).click();
+    await page.getByLabel('Nom complet').fill('Marie Curie');
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(app.toast()).toContainText('Nom enregistré');
+    await expect(page.getByTestId('profile-name')).toHaveText('Marie Curie');
+    await page.reload();
+    await expect(page.getByTestId('profile-name')).toHaveText('Marie Curie');
+
+    await page.getByRole('button', { name: 'Modifier mon mot de passe' }).click();
+    await page.getByLabel('Mot de passe actuel').fill('motdepasse');
+    await page.getByLabel('Nouveau mot de passe').fill('nouveau-secret');
+    await page.getByLabel('Confirmer le mot de passe').fill('autre-secret');
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Les deux mots de passe sont différents.');
+    await page.getByLabel('Confirmer le mot de passe').fill('nouveau-secret');
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(app.toast()).toContainText('Mot de passe modifié');
+    await app.goTab('Accueil');
+    await expect(app.heading('Bonjour Marie')).toBeVisible();
+  });
+
   test('profil : préférences et export des données', async ({ page }) => {
     await page.goto('./#/profil');
     const sw = page.getByRole('switch', { name: 'Rappel assemblée générale' });

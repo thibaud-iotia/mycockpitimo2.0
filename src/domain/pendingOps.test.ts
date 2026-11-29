@@ -12,6 +12,7 @@ describe('pending offline changes', () => {
     expect(applyOp(c, { kind: 'setVote', resolutionId: reso.id, choice: 'Abstention' }, at).assembly!.resolutions[0]!.vote).toBe('Abstention');
     expect(applyOp(c, { kind: 'updatePrefs', prefs: { ...c.prefs, alertThreshold: 5 } }, at).prefs.alertThreshold).toBe(5);
     expect(applyOp(c, { kind: 'deleteDocument', id: c.documents[0]!.id }, at).documents).toHaveLength(c.documents.length - 1);
+    expect(applyOp(c, { kind: 'updateProfile', input: { fullName: 'Marie Curie' } }, at).profile).toEqual({ ...c.profile, fullName: 'Marie Curie' });
     expect(c.assembly!.rsvp).toBe('Présent'); // the snapshot itself is untouched
   });
 
@@ -40,6 +41,7 @@ describe('pending offline changes', () => {
 
   it('labels changes for the "not saved" notice', () => {
     expect(opLabel({ kind: 'recordPayment', input: { callIds: [], amount: 346.62 } }).replace(/\s/g, ' ')).toBe('Paiement de 346,62 €');
+    expect(opLabel({ kind: 'updateProfile', input: { fullName: 'Marie Curie' } })).toBe('Nom du profil');
     expect(opLabel({ kind: 'saveAssembly', input: null })).toBe("Suppression de l'assemblée générale");
   });
 });

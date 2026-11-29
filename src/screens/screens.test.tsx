@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { renderApp } from '@/test/renderApp';
 import { validateStep } from './Onboarding';
 import { DemoRepository } from '@/data/demoRepository';
@@ -150,6 +150,73 @@ describe('Profile', () => {
     await user.click(sw);
     await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'));
     expect((await repo.getCockpit()).prefs.agReminder).toBe(true);
+  });
+});
+
+describe('Profile: personal details', () => {
+  it('changes the name everywhere it is shown', async () => {
+    const { user, repo } = await renderApp('/profil');
+    await user.click(await screen.findByRole('button', { name: 'Modifier mon nom' }));
+    const input = screen.getByLabelText(/Nom complet/);
+    expect(input).toHaveValue('Jean Dubois');
+    await user.clear(input);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Indiquez votre nom.');
+
+    await user.type(input, '  Marie   Curie ');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(screen.getByTestId('profile-name')).toHaveTextContent('Marie Curie'));
+    expect(screen.getByRole('button', { name: /^MC\s*Marie Curie/ })).toBeInTheDocument(); // sidebar card
+    expect(screen.queryByLabelText(/Nom complet/)).not.toBeInTheDocument();
+    expect((await repo.getCockpit()).profile).toMatchObject({ fullName: 'Marie Curie', email: 'jean.dubois@example.com' });
+  });
+
+  it('forgets a cancelled change and explains a refused one', async () => {
+    const { user, repo } = await renderApp('/profil');
+    await user.click(await screen.findByRole('button', { name: 'Modifier mon nom' }));
+    await user.type(screen.getByLabelText(/Nom complet/), ' Martin');
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.getByTestId('profile-name')).toHaveTextContent('Jean Dubois');
+
+    vi.spyOn(repo, 'updateProfile').mockRejectedValueOnce(new Error('refusé'));
+    await user.click(screen.getByRole('button', { name: 'Modifier mon nom' }));
+    expect(screen.getByLabelText(/Nom complet/)).toHaveValue('Jean Dubois');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('refusé');
+  });
+
+  it('changes the password after checking the form', async () => {
+    const { user, repo } = await renderApp('/profil');
+    const change = vi.spyOn(repo, 'changePassword');
+    await user.click(await screen.findByRole('button', { name: 'Modifier mon mot de passe' }));
+    const save = () => user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await save();
+    expect(screen.getByRole('alert')).toHaveTextContent('Indiquez votre mot de passe actuel.');
+    await user.type(screen.getByLabelText('Mot de passe actuel'), 'motdepasse');
+    await user.type(screen.getByLabelText('Nouveau mot de passe'), 'abc');
+    await save();
+    expect(screen.getByRole('alert')).toHaveTextContent('au moins 6 caractères');
+    await user.type(screen.getByLabelText('Nouveau mot de passe'), 'defg');
+    await save();
+    expect(screen.getByRole('alert')).toHaveTextContent('Les deux mots de passe sont différents.');
+    expect(change).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText('Confirmer le mot de passe'), 'abcdefg');
+    change.mockRejectedValueOnce(new Error('Mot de passe actuel incorrect.'));
+    await save();
+    expect(await screen.findByText('Mot de passe actuel incorrect.')).toBeInTheDocument();
+    await save();
+    expect(change).toHaveBeenLastCalledWith('motdepasse', 'abcdefg');
+    expect(await screen.findByText('Mot de passe modifié')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Nouveau mot de passe')).not.toBeInTheDocument();
+  });
+
+  it('keeps what is being typed when the session of the same user is renewed', async () => {
+    const { user, repo } = await renderApp('/profil');
+    await user.click(await screen.findByRole('button', { name: 'Modifier mon nom' }));
+    await user.type(screen.getByLabelText(/Nom complet/), ' Martin');
+    await act(async () => void (await repo.signIn('jean.dubois@example.com', 'motdepasse')));
+    expect(screen.getByLabelText(/Nom complet/)).toHaveValue('Jean Dubois Martin');
   });
 });
 

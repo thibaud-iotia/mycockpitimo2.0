@@ -1,6 +1,7 @@
 import { applyAssembly, applyBudget, type AssemblyInput, type BudgetInput } from './coproData';
 import { eur } from './format';
 import { recordPayment, type PaymentInput } from './payment';
+import type { ProfileInput } from './profile';
 import type { ChatMessage, Cockpit, Incident, IncidentCategory, NotificationPrefs, Rsvp, VoteChoice } from './types';
 
 /**
@@ -17,6 +18,7 @@ export type PendingOp =
   | { kind: 'setVote'; resolutionId: string; choice: VoteChoice }
   | { kind: 'createIncident'; incident: { id: string; createdAt: string; category: IncidentCategory; location: string; description: string } }
   | { kind: 'updatePrefs'; prefs: NotificationPrefs }
+  | { kind: 'updateProfile'; input: ProfileInput }
   | { kind: 'appendChat'; messages: ChatMessage[] }
   | { kind: 'deleteDocument'; id: string };
 
@@ -59,6 +61,8 @@ export function applyOp(c: Cockpit, op: PendingOp, at: Date, key = 'local'): Coc
       return c.incidents.some((x) => x.id === op.incident.id) ? c : { ...c, incidents: [buildIncident(op.incident, c), ...c.incidents] };
     case 'updatePrefs':
       return { ...c, prefs: op.prefs };
+    case 'updateProfile':
+      return { ...c, profile: { ...c.profile, ...op.input } };
     case 'appendChat': {
       const known = new Set(c.chat.map((m) => m.id));
       return { ...c, chat: [...c.chat, ...op.messages.filter((m) => !known.has(m.id))] };
@@ -85,6 +89,8 @@ export function opLabel(op: PendingOp): string {
       return `Signalement « ${incidentTitle(op.incident.category, op.incident.description)} »`;
     case 'updatePrefs':
       return 'Préférences de notification';
+    case 'updateProfile':
+      return 'Nom du profil';
     case 'appendChat':
       return "Message de l'assistant";
     case 'deleteDocument':

@@ -3,6 +3,7 @@ import type { LlmRequest } from '@/domain/assistantLlm';
 import type { ParsedChargeCall } from '@/domain/import';
 import type { AssemblyInput, BudgetInput, DocumentInput } from '@/domain/coproData';
 import type { PaymentInput } from '@/domain/payment';
+import type { ProfileInput } from '@/domain/profile';
 import type {
   ChatMessage,
   Cockpit,
@@ -46,6 +47,8 @@ export interface Repository {
   resetPassword(email: string): Promise<void>;
   /** Set the password of the signed-in user; ends the recovery. */
   updatePassword(password: string): Promise<void>;
+  /** Change the password from the app: the current one is checked first (the device may be unattended). */
+  changePassword(current: string, next: string): Promise<void>;
   /** Go on with the session of the recovery link, password unchanged. */
   skipRecovery(): Promise<void>;
   /** Why the e-mail link that opened the app failed, if it did. */
@@ -59,7 +62,7 @@ export interface Repository {
    */
   importChargeCall(file: File, parsed: ParsedChargeCall, onProgress: ProgressFn): Promise<ImportResult>;
   /**
-   * Writes below (payment, budget, AG, RSVP, vote, incident without photo, prefs, chat, document removal) are
+   * Writes below (payment, budget, AG, RSVP, vote, incident without photo, prefs, profile, chat, document removal) are
    * queued on the device when there is no network (Supabase mode) and sent when it is back. Writes that carry a
    * file (import, document, incident photo, offline copy) need the connection.
    */
@@ -82,6 +85,7 @@ export interface Repository {
   setVote(resolutionId: string, choice: VoteChoice): Promise<void>;
   createIncident(input: NewIncident): Promise<void>;
   updatePrefs(prefs: NotificationPrefs): Promise<void>;
+  updateProfile(input: ProfileInput): Promise<void>;
   appendChat(messages: Omit<ChatMessage, 'id' | 'createdAt'>[]): Promise<void>;
   /**
    * Ask the online assistant (Claude, through the `assistant` Edge Function) with an anonymised request.

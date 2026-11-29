@@ -1214,6 +1214,9 @@ p {
 .doc-row__open { border: 0; background: transparent; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
 .doc-row__open:hover .list-row__title { color: var(--brand); }
 
+/* ---------------------------------------------------------------- profile */
+.profile-name { overflow-wrap: anywhere; }
+
 /* ---------------------------------------------------------------- offline */
 .offline-banner {
   background: var(--warning-subtle);

@@ -1,14 +1,167 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type FormEvent } from 'react';
 import { requestSystemPermission, systemPermission, type SystemPermission } from '@/app/notifications';
 import { useNavigate } from 'react-router-dom';
 import { downloadJson } from '@/app/actions';
-import { useCockpitData, useRepo, useRepoMutation, useToast } from '@/app/providers';
+import { useCockpitData, useRepo, useRepoMutation, useSession, useToast } from '@/app/providers';
+import { MIN_PASSWORD, PASSWORD_TOO_SHORT } from '@/data/repository';
 import { initials } from '@/domain/format';
+import { editableName, MAX_FULL_NAME, parseProfileForm, type ProfileInput } from '@/domain/profile';
 import type { NotificationPrefs } from '@/domain/types';
 import { Button, Card, CardTitle, Pill, Switch } from '@/ui/primitives';
 
 const THRESHOLD_CHOICES = [0.5, 1, 2, 5];
 const euros = (v: number) => (Number.isInteger(v) ? `${v} €` : `${v.toFixed(2).replace('.', ',')} €`);
+
+function FormError({ children }: { children: string }) {
+  return children ? (
+    <div className="form-error" role="alert">
+      {children}
+    </div>
+  ) : null;
+}
+
+/** Name of the user, read first; « Modifier » turns it into a form. */
+function Identity() {
+  const { c } = useCockpitData();
+  const say = useToast();
+  const [name, setName] = useState<string | null>(null); // null: not being edited
+  const [error, setError] = useState('');
+  const save = useRepoMutation((r, input: ProfileInput) => r.updateProfile(input));
+
+  const open = () => {
+    setError('');
+    setName(editableName(c.profile));
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const input = parseProfileForm({ fullName: name ?? '' });
+    if (typeof input === 'string') return setError(input);
+    setError('');
+    save.mutate(input, {
+      onSuccess: () => {
+        setName(null);
+        say('Nom enregistré');
+      },
+      onError: (err) => setError(err.message),
+    });
+  };
+
+  return (
+    <>
+      <div className="row-14">
+        <span className="avatar avatar--lg">{initials(c.profile.fullName)}</span>
+        <div className="grow min0 profile-name">
+          <div className="card__title card__title--lg" data-testid="profile-name">
+            {c.profile.fullName}
+          </div>
+          {c.profile.fullName !== c.profile.email && <div className="muted-sm">{c.profile.email}</div>}
+        </div>
+        {name === null && (
+          <Button variant="secondary" size="sm" onClick={open} aria-label="Modifier mon nom">
+            Modifier
+          </Button>
+        )}
+      </div>
+      {name !== null && (
+        <form className="stack-12" onSubmit={submit} noValidate>
+          <label className="field">
+            Nom complet
+            <input value={name} autoComplete="name" maxLength={MAX_FULL_NAME} placeholder="Prénom Nom" autoFocus onChange={(e) => setName(e.target.value)} />
+            <span className="field__hint">Utilisé dans le menu, la synthèse PDF et vos courriers au syndic.</span>
+          </label>
+          <FormError>{error}</FormError>
+          <div className="row-8">
+            <Button type="submit" size="sm" disabled={save.isPending}>
+              Enregistrer
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setName(null)} disabled={save.isPending}>
+              Annuler
+            </Button>
+          </div>
+        </form>
+      )}
+    </>
+  );
+}
+
+function PasswordCard() {
+  const repo = useRepo();
+  const { session } = useSession();
+  const say = useToast();
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const close = () => {
+    setOpen(false);
+    setCurrent('');
+    setPassword('');
+    setConfirmation('');
+    setError('');
+  };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!current) return setError('Indiquez votre mot de passe actuel.');
+    if (password.length < MIN_PASSWORD) return setError(PASSWORD_TOO_SHORT);
+    if (password !== confirmation) return setError('Les deux mots de passe sont différents.');
+    setError('');
+    setBusy(true);
+    try {
+      await repo.changePassword(current, password);
+      close();
+      say('Mot de passe modifié');
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="stack-14">
+      <div className="row-between">
+        <CardTitle>Mot de passe</CardTitle>
+        {!open && (
+          <Button variant="secondary" size="sm" onClick={() => setOpen(true)} aria-label="Modifier mon mot de passe">
+            Modifier
+          </Button>
+        )}
+      </div>
+      {open ? (
+        <form className="stack-12" onSubmit={(e) => void submit(e)} noValidate>
+          {/* Tells password managers which account the password belongs to. */}
+          <input type="email" autoComplete="username" value={session?.email ?? ''} readOnly hidden />
+          <label className="field">
+            Mot de passe actuel
+            <input type="password" autoComplete="current-password" value={current} autoFocus onChange={(e) => setCurrent(e.target.value)} />
+          </label>
+          <label className="field">
+            Nouveau mot de passe
+            <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <label className="field">
+            Confirmer le mot de passe
+            <input type="password" autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} />
+          </label>
+          <FormError>{error}</FormError>
+          <div className="row-8">
+            <Button type="submit" size="sm" disabled={busy}>
+              {busy ? 'Enregistrement…' : 'Enregistrer'}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={close} disabled={busy}>
+              Annuler
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <p className="muted-sm">Vos autres appareils devront se reconnecter avec le nouveau mot de passe.</p>
+      )}
+    </Card>
+  );
+}
 
 export function Profile() {
   const { c } = useCockpitData();
@@ -34,13 +187,7 @@ export function Profile() {
   return (
     <div className="grid-auto">
       <Card className="stack-14">
-        <div className="row-14">
-          <span className="avatar avatar--lg">{initials(c.profile.fullName)}</span>
-          <div>
-            <div className="card__title card__title--lg">{c.profile.fullName}</div>
-            <div className="muted-sm">{c.profile.email}</div>
-          </div>
-        </div>
+        <Identity />
         <dl className="kv">
           {c.lots.map((l) => (
             <Fragment key={l.id}>
@@ -70,6 +217,7 @@ export function Profile() {
           </Button>
         </div>
       </Card>
+      <PasswordCard />
       <Card className="stack-16">
         <CardTitle>Notifications</CardTitle>
         <Switch label="Rappels d'échéance" sub="J-7 et J-1 avant chaque appel" checked={c.prefs.reminders} onChange={set('reminders')} />

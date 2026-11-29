@@ -27,9 +27,16 @@ function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SessionState>({ session: null, loading: true });
   useEffect(() => {
     let alive = true;
-    repo.getSession().then((session) => alive && setState({ session, loading: false }));
+    let userId: string | undefined;
+    repo.getSession().then((session) => {
+      if (!alive) return;
+      userId = session?.userId;
+      setState({ session, loading: false });
+    });
     const off = repo.onAuthChange((session) => {
-      qc.removeQueries({ queryKey: ['cockpit'] });
+      // Same user (token refreshed, tab focused, password changed): keep the screen and what is being typed on it.
+      if (session?.userId !== userId) qc.removeQueries({ queryKey: ['cockpit'] });
+      userId = session?.userId;
       setState({ session, loading: false });
     });
     return () => {

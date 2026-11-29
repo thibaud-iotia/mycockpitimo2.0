@@ -3,6 +3,7 @@ import type { LlmRequest } from '@/domain/assistantLlm';
 import { analyse, thresholdsFor } from '@/domain/charges';
 import { applyImport, type LineArchive } from '@/domain/import/apply';
 import { recordPayment, type PaymentInput } from '@/domain/payment';
+import type { ProfileInput } from '@/domain/profile';
 import { addDocumentTo, applyAssembly, applyBudget, type AssemblyInput, type BudgetInput, type DocumentInput } from '@/domain/coproData';
 import { indexedDbBlobStore, memoryBlobStore, type BlobStore } from './blobStore';
 import { OfflineFiles } from './offlineFiles';
@@ -132,6 +133,10 @@ export class DemoRepository implements Repository {
   async updatePassword(password: string) {
     this.validatePassword(password);
   }
+  // Any password signs in, so the current one cannot be checked.
+  async changePassword(_current: string, next: string) {
+    this.validatePassword(next);
+  }
   async skipRecovery() {}
   async getLinkError() {
     return null;
@@ -207,6 +212,12 @@ export class DemoRepository implements Repository {
   async updatePrefs(prefs: NotificationPrefs) {
     this.mutate((c) => {
       c.prefs = prefs;
+    });
+  }
+
+  async updateProfile(input: ProfileInput) {
+    this.mutate((c) => {
+      c.profile = { ...c.profile, ...input };
     });
   }
 

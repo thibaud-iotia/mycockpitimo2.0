@@ -80,6 +80,16 @@ describe.each([
     expect(await as(ALICE, 'select id from charge_calls')).toHaveLength(4);
   });
 
+  it('lets a user change their own name, nothing else of their profile', async () => {
+    await as(BOB, `update profiles set full_name = 'Bob Martin' where id = '${BOB}'`);
+    await as(BOB, `update profiles set full_name = 'Pirate' where id = '${ALICE}'`); // hidden by RLS: no row updated
+    expect(await as(BOB, 'select full_name from profiles')).toEqual([{ full_name: 'Bob Martin' }]);
+    expect(await as(ALICE, 'select full_name from profiles')).toEqual([{ full_name: '' }]);
+    await expect(as(BOB, `update profiles set email = 'x@y.fr' where id = '${BOB}'`)).rejects.toThrow('permission denied');
+    await expect(as(BOB, `update profiles set onboarded = true where id = '${BOB}'`)).rejects.toThrow('permission denied');
+    await expect(as(BOB, `update profiles set full_name = repeat('a', 81) where id = '${BOB}'`)).rejects.toThrow('profiles_full_name_length');
+  });
+
   it('lets a user do the direct writes of the app', async () => {
     const account = (await as<{ id: string }>(ALICE, 'select id from owner_accounts'))[0]!.id;
     await as(ALICE, `insert into notification_prefs (user_id, ag_reminder) values ('${ALICE}', true) on conflict (user_id) do update set user_id = excluded.user_id, ag_reminder = excluded.ag_reminder`);

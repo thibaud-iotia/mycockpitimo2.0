@@ -144,6 +144,7 @@ const fakeSupabase = () => {
       select: () => ({ eq: () => ({ single: row, maybeSingle: row, limit: () => ({ single: row }), order: () => ({ limit: () => ({ single: row }) }) }) }),
       upsert: async (v: unknown) => reply(`upsert:${table}`, v),
       insert: async (v: unknown) => reply(`insert:${table}`, v),
+      update: (v: unknown) => ({ eq: async (_k: string, id: string) => reply(`update:${table}`, { id, v }) }),
       delete: () => ({ eq: async (_k: string, id: string) => reply(`delete:${table}`, id) }),
     }),
     storage: {
@@ -243,6 +244,21 @@ describe('Supabase offline queue', () => {
     expect(sb.sent).toHaveLength(3);
   });
 
+  it('saves the name, later when there is no network', async () => {
+    const { sb, repo } = offlineWithSnapshot();
+    await repo.updateProfile({ fullName: 'Marie Curie' });
+    const off = await repo.getCockpit();
+    expect(off.pendingChanges).toBe(1);
+    expect(off.profile.fullName).toBe('Marie Curie');
+    sb.net.up = true;
+    vi.spyOn(repo as unknown as { loadCockpit: () => Promise<unknown> }, 'loadCockpit').mockResolvedValue(createSeed());
+    await repo.getCockpit();
+    expect(sb.sent).toEqual([['update:profiles', { id: 'u1', v: { full_name: 'Marie Curie' } }]]);
+
+    sb.refuse.set('update:profiles', { message: 'permission denied for table profiles', code: '42501' });
+    await expect(repo.updateProfile({ fullName: 'X' })).rejects.toThrow('permission denied');
+  });
+
   it('reports a change the server refuses and drops it', async () => {
     const { sb, repo } = offlineWithSnapshot();
     await repo.saveBudget({ year: 2026, items: [{ label: 'Charges', amount: 1000 }], unpaidRate: 0, budgetExecutedRate: 0, worksFundTarget: 0 });
@@ -307,7 +323,7 @@ describe('Supabase password recovery', () => {
         return { data: { subscription: { unsubscribe: () => {} } } };
       },
       updateUser: vi.fn(async (_: unknown): Promise<{ error: { code?: string; message: string } | null }> => ({ error: null })),
-      signInWithPassword: async () => ({ data: { user }, error: null }),
+      signInWithPassword: vi.fn(async (_: unknown): Promise<{ data: { user: unknown }; error: { code?: string; name?: string; message: string } | null }> => ({ data: { user }, error: null })),
       resetPasswordForEmail: vi.fn(async () => ({ error: null })),
       signOut: async () => ({ error: null }),
     };
@@ -335,6 +351,30 @@ describe('Supabase password recovery', () => {
     expect(auth.updateUser).toHaveBeenLastCalledWith({ password: 'nouveau' });
     expect(seen.at(-1)).toEqual({ userId: 'u1', email: 'a@b.fr' });
     expect(kv.get(RECOVERY_KEY)).toBeNull();
+  });
+
+  it('changes the password from the app once the current one is checked', async () => {
+    const { auth, repo } = setup(null);
+    await expect(repo.changePassword('ancien', 'abc')).rejects.toThrow('au moins 6 caractères');
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+
+    const refuse = (error: { code?: string; name?: string; message: string }) => auth.signInWithPassword.mockResolvedValueOnce({ data: { user: null }, error });
+    refuse({ code: 'invalid_credentials', message: 'Invalid login credentials' });
+    await expect(repo.changePassword('faux', 'nouveau')).rejects.toThrow('Mot de passe actuel incorrect.');
+    refuse({ name: 'AuthRetryableFetchError', message: 'Failed to fetch' });
+    await expect(repo.changePassword('ancien', 'nouveau')).rejects.toThrow('vérifiez votre réseau');
+    expect(auth.updateUser).not.toHaveBeenCalled();
+
+    auth.updateUser.mockResolvedValueOnce({ error: { code: 'same_password', message: 'x' } });
+    await expect(repo.changePassword('ancien', 'ancien')).rejects.toThrow("différent de l'ancien");
+    await repo.changePassword('ancien', 'nouveau');
+    expect(auth.signInWithPassword).toHaveBeenLastCalledWith({ email: 'a@b.fr', password: 'ancien' });
+    expect(auth.updateUser).toHaveBeenLastCalledWith({ password: 'nouveau', current_password: 'ancien' });
+  });
+
+  it('needs a session to change the password from the app', async () => {
+    const { repo } = setup(null, { signedIn: false });
+    await expect(repo.changePassword('ancien', 'nouveau')).rejects.toThrow('Session expirée');
   });
 
   it('is limited to the user of the link and ends at sign-in and sign-out', async () => {

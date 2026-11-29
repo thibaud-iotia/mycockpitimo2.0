@@ -5,6 +5,7 @@ import { analyse, thresholdsFor } from '@/domain/charges';
 import type { ParsedChargeCall } from '@/domain/import';
 import { planImport, type ImportPlan } from '@/domain/import/apply';
 import type { PaymentInput } from '@/domain/payment';
+import type { ProfileInput } from '@/domain/profile';
 import { budgetItemsOf, type AssemblyInput, type BudgetInput, type DocumentInput } from '@/domain/coproData';
 import { applyOp, incidentTitle, opLabel, type PendingOp } from '@/domain/pendingOps';
 import { buildSchedule, fiscalYearOf } from '@/domain/schedule';
@@ -304,6 +305,9 @@ export class SupabaseRepository implements Repository {
         must(await this.sb.from('notification_prefs').upsert({ user_id: uid, reminders: p.reminders, variance_alerts: p.varianceAlerts, ag_reminder: p.agReminder, alert_threshold: p.alertThreshold }));
         return;
       }
+      case 'updateProfile':
+        must(await this.sb.from('profiles').update({ full_name: op.input.fullName }).eq('id', uid));
+        return;
       case 'appendChat':
         insertedOnce(
           await this.sb
@@ -420,6 +424,16 @@ export class SupabaseRepository implements Repository {
     const { error } = await this.sb.auth.updateUser({ password });
     if (error) throw new AuthError(authErrorMessage(error));
     await this.endRecovery();
+  }
+  async changePassword(current: string, next: string) {
+    if (next.length < MIN_PASSWORD) throw new AuthError(PASSWORD_TOO_SHORT);
+    const email = (await this.currentSession())?.email;
+    if (!email) throw new AuthError('Session expirée, reconnectez-vous.');
+    // Checks the current password; the recent sign-in also satisfies Supabase's "secure password change" option.
+    const { error } = await this.sb.auth.signInWithPassword({ email, password: current });
+    if (error) throw new AuthError(error.code === 'invalid_credentials' ? 'Mot de passe actuel incorrect.' : authErrorMessage(error));
+    const res = await this.sb.auth.updateUser({ password: next, current_password: current });
+    if (res.error) throw new AuthError(authErrorMessage(res.error));
   }
   async skipRecovery() {
     await this.endRecovery();
@@ -634,6 +648,10 @@ export class SupabaseRepository implements Repository {
 
   async updatePrefs(prefs: NotificationPrefs) {
     await this.write({ kind: 'updatePrefs', prefs });
+  }
+
+  async updateProfile(input: ProfileInput) {
+    await this.write({ kind: 'updateProfile', input });
   }
 
   private async coproId(): Promise<string> {
