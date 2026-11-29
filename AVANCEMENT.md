@@ -1,6 +1,6 @@
 # Mycockpitimo 2.0 — choix techniques et avancement
 
-> Dernière mise à jour : 29/11/2026 (mot de passe oublié)
+> Dernière mise à jour : 29/11/2026 (mot de passe oublié, droits SQL)
 > Source des maquettes : projet Claude Design « Mycockpitimo » (`Mycockpitimo.dc.html` + design system Certflix). Une copie décodée est dans `design/` pour référence.
 
 ## 1. Objectif
@@ -126,10 +126,10 @@ npm run lint              # ESLint
 npm run test:all          # typecheck + lint + unitaires + e2e web
 ```
 
-État au 29/11/2026 : **180 tests unitaires OK** (dont le parseur sur la fixture et, en local, sur les vrais PDF de `docs/`), **61 e2e OK** (27 scénarios démo × 2 viewports + 7 scénarios Supabase avec serveur simulé), **1 e2e Electron OK** (inclut la lecture d'un PDF depuis `file://`), typecheck, lint et build OK.
-Le SQL (migration + seed + RPC `complete_onboarding` et `import_charge_call`) a été exécuté avec succès sur PGlite (Postgres WASM) avec des stubs `auth`/`storage` : upsert des lots (« 12 » = « 0012 »), N-1 conservé, relevé remplacé, refus d'un autre immeuble et d'un autre utilisateur. Pas encore testé contre une vraie stack Supabase.
+État au 29/11/2026 : **190 tests unitaires OK** (dont les migrations sur PGlite sous le rôle `authenticated`, le parseur sur la fixture et, en local, sur les vrais PDF de `docs/`), **61 e2e OK** (27 scénarios démo × 2 viewports + 7 scénarios Supabase avec serveur simulé), **1 e2e Electron OK** (inclut la lecture d'un PDF depuis `file://`), typecheck, lint et build OK.
+Les migrations sont rejouées à chaque `npm test` sur PGlite (`supabase/schema.test.ts` : droits, RLS, onboarding, écritures directes de l'app). Le SQL (migration + seed + RPC `complete_onboarding` et `import_charge_call`) a été exécuté avec succès sur PGlite (Postgres WASM) avec des stubs `auth`/`storage` : upsert des lots (« 12 » = « 0012 »), N-1 conservé, relevé remplacé, refus d'un autre immeuble et d'un autre utilisateur. Projet Supabase cloud créé le 29/11 (migration initiale appliquée, parcours réel encore à tester).
 
-> La migration `20261124000000_init.sql` a été **modifiée sur place** (comptes copropriétaire, lots multiples, relevé) : elle n'a jamais été déployée. Une fois en production, toute évolution passera par une nouvelle migration.
+> La migration `20261124000000_init.sql` est **en production depuis le 29/11/2026 : ne plus la modifier**. Toute évolution passe par une nouvelle migration. Une nouvelle table y reçoit sa RLS **et ses `grant`** (`20261129000000_grants.sql` : droits minimaux pour `authenticated`, aucun pour `anon`).
 
 Note poste local : Playwright tourne avec **1 worker** par défaut. Avec plusieurs navigateurs en parallèle, les requêtes vers `127.0.0.1` restaient bloquées sur cette machine (même avec un serveur Node minimal, alors que `curl` en parallèle passe) ; Avast (Web Shield) est le suspect le plus probable. `PW_WORKERS=4 npm run test:e2e` pour forcer.
 
