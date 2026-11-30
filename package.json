@@ -1,7 +1,7 @@
 {
   "name": "mycockpitimo",
   "private": true,
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Mycockpitimo — vérifiez vos charges de copropriété au tantième près (web, PWA iPhone, desktop Electron).",
   "type": "module",
   "main": "electron/main.cjs",
