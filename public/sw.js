@@ -1,6 +1,6 @@
 /* Mycockpitimo service worker: app-shell cache (offline start) + runtime cache for same-origin assets.
    Supabase API calls are never cached. Bump VERSION to invalidate. */
-const VERSION = 'mci-v3';
+const VERSION = 'mci-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/favicon.svg', './icons/apple-touch-icon.png'];
 
 // Notifications shown by the app through the service worker (platforms without `new Notification()`):

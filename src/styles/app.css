@@ -37,6 +37,25 @@ body {
 html[data-theme='dark'] body {
   background: var(--ink-950);
 }
+/* iPhone web app: the page is drawn under the status bar (black-translucent in index.html), whose text is always
+   white. This band keeps it readable in the light theme, and the content does not scroll behind the clock. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  height: var(--safe-top);
+  background: var(--ink-950);
+  pointer-events: none;
+}
+/* Dark screens with their own background up to the top edge. */
+body:has(> #root > .login)::before { content: none; }
 button,
 input,
 textarea {
@@ -428,6 +447,11 @@ p {
   padding: 0 16px;
   background: var(--surface-card);
 }
+/* Below 16px, iOS zooms the page when a field gets the focus and stays zoomed: margins cut off, tab bar out of place. */
+@media (max-width: 899px), (pointer: coarse) {
+  .field input,
+  .input { font-size: 16px; }
+}
 .textarea {
   min-height: 90px;
   height: auto;
@@ -674,9 +698,12 @@ p {
 .shell--desktop .titlebar { background: linear-gradient(to right, transparent 248px, var(--surface-page) 248px); }
 .notif__panel { -webkit-app-region: no-drag; }
 /* Page scrollbar: in the colours of the app, and below the window buttons. */
-html[data-app='desktop']::-webkit-scrollbar { width: 12px; }
-html[data-app='desktop']::-webkit-scrollbar-track { margin-top: 36px; background: transparent; }
-html[data-app='desktop']::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 99px; background: var(--gray-500) content-box; }
+html[data-app='desktop']::-webkit-scrollbar,
+html[data-app='desktop'] .shell--mobile .main::-webkit-scrollbar { width: 12px; }
+html[data-app='desktop']::-webkit-scrollbar-track,
+html[data-app='desktop'] .shell--mobile .main::-webkit-scrollbar-track { margin-top: 36px; background: transparent; }
+html[data-app='desktop']::-webkit-scrollbar-thumb,
+html[data-app='desktop'] .shell--mobile .main::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 99px; background: var(--gray-500) content-box; }
 /* These screens keep one theme: so does the page behind them (seen under the scrollbar). */
 html body:has(> #root > .login) { background: var(--ink-950); }
 html body:has(> #root > .onboarding) { background: var(--gray-50); }
@@ -689,7 +716,8 @@ html body:has(> #root > .onboarding) { background: var(--gray-50); }
   background: var(--surface-page);
   color: var(--text-body);
 }
-.shell--mobile { flex-direction: column; }
+/* Phones: the screen is a frame. Only .main scrolls, the page itself never does, so the tab bar cannot move. */
+.shell--mobile { position: fixed; inset: 0; min-height: 0; flex-direction: column; }
 .sidebar {
   width: 248px;
   flex: none;
@@ -698,7 +726,7 @@ html body:has(> #root > .onboarding) { background: var(--gray-50); }
   height: 100vh;
   background: var(--surface-card);
   border-right: 1px solid var(--border-subtle);
-  padding: 24px 16px;
+  padding: max(24px, calc(var(--safe-top) + 12px)) 16px 24px;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -737,8 +765,10 @@ html body:has(> #root > .onboarding) { background: var(--gray-50); }
 .sidebar__me small { display: block; font-weight: 500; font-size: 13px; color: var(--text-muted); }
 .main { flex: 1; min-width: 0; padding: max(40px, calc(var(--titlebar-h) + 16px)) 40px 40px; }
 .shell--mobile .main {
-  padding: 20px 16px 110px;
-  padding-top: max(20px, env(safe-area-inset-top), calc(var(--titlebar-h) + 12px));
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: max(20px, calc(var(--safe-top) + 16px), calc(var(--titlebar-h) + 12px)) 20px 28px;
 }
 .main__inner { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -766,17 +796,12 @@ html body:has(> #root > .onboarding) { background: var(--gray-50); }
   gap: 8px;
 }
 .bottomnav {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 20;
+  flex: none;
   background: var(--surface-card);
-  backdrop-filter: blur(12px);
   border-top: 1px solid var(--border-subtle);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  padding: 6px 4px max(18px, env(safe-area-inset-bottom));
+  padding: 6px 4px max(18px, var(--safe-bottom));
 }
 .bottomnav__tab {
   display: flex;
@@ -790,7 +815,7 @@ html body:has(> #root > .onboarding) { background: var(--gray-50); }
 }
 .bottomnav__tab:hover { color: var(--text-body); }
 .bottomnav__tab.is-active { color: var(--brand); }
-.splash { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.splash { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
 .toast-region {
   position: fixed;
   left: 50%;
@@ -800,7 +825,7 @@ html body:has(> #root > .onboarding) { background: var(--gray-50); }
   max-width: calc(100vw - 32px);
 }
 @media (max-width: 899px) {
-  .toast-region { bottom: 100px; }
+  .toast-region { bottom: calc(max(18px, var(--safe-bottom)) + 82px); }
 }
 .toast {
   background: var(--gray-900);
@@ -823,7 +848,7 @@ html body:has(> #root > .onboarding) { background: var(--gray-50); }
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 24px;
+  padding: max(24px, calc(var(--safe-top) + 12px)) 24px max(24px, var(--safe-bottom));
   background:
     radial-gradient(600px 400px at 85% 0%, rgba(255, 61, 87, 0.22), transparent 70%),
     radial-gradient(500px 400px at 0% 100%, rgba(18, 209, 142, 0.16), transparent 70%),
@@ -836,6 +861,11 @@ html body:has(> #root > .onboarding) { background: var(--gray-50); }
 .login__intro p { font-size: 16px; line-height: 1.55; }
 .login__card { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
 .login__title { font-size: 20px; }
+/* Fits an iPhone screen without scrolling. */
+@media (max-width: 899px) {
+  .login__inner { gap: 18px; }
+  .login__card { padding: 20px; gap: 13px; }
+}
 .login__forgot { text-align: center; }
 .login__demo { font-size: 12px; color: var(--text-muted); text-align: center; }
 .login__usps { display: flex; gap: 16px; justify-content: center; font-size: 13px; flex-wrap: wrap; }
@@ -843,11 +873,12 @@ html body:has(> #root > .onboarding) { background: var(--gray-50); }
 /* ---------------------------------------------------------------- onboarding */
 .onboarding {
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--surface-page);
   color: var(--text-body);
   display: flex;
   justify-content: center;
-  padding: max(24px, calc(var(--titlebar-h) + 12px)) 16px 24px;
+  padding: max(24px, calc(var(--safe-top) + 12px), calc(var(--titlebar-h) + 12px)) 20px max(24px, var(--safe-bottom));
 }
 .onboarding__inner { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 20px; }
 .onboarding__top { display: flex; align-items: center; justify-content: space-between; }
@@ -1092,6 +1123,10 @@ html body:has(> #root > .onboarding) { background: var(--gray-50); }
   .toast-region { display: none !important; }
   .print-only { display: block !important; }
   .shell, .main { padding: 0 !important; background: #fff !important; }
+  /* The phone frame would print its visible part only. */
+  .shell--mobile { position: static; }
+  .shell--mobile .main { overflow: visible; }
+  body::before { content: none; }
   body { background: #fff !important; }
   .print-summary { color: #111; font-family: var(--font-body); font-size: 12px; }
   .print-summary h1 { font: 700 22px var(--font-display); margin-bottom: 8px; }
@@ -1200,7 +1235,7 @@ html body:has(> #root > .onboarding) { background: var(--gray-50); }
 /* Phones: icon-only theme button (room for the bell), panel across the screen under the header. */
 .shell--mobile .theme-btn { width: 40px; padding: 0; justify-content: center; }
 .shell--mobile .theme-btn__label { display: none; }
-.shell--mobile .notif__panel { position: fixed; left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + var(--titlebar-h) + 76px); width: auto; }
+.shell--mobile .notif__panel { position: fixed; left: 20px; right: 20px; top: calc(max(var(--safe-top), var(--titlebar-h)) + 76px); width: auto; }
 .notif__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .notif__item {
   width: 100%;
