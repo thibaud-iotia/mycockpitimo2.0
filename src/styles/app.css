@@ -713,8 +713,11 @@ html[data-app='desktop'] .shell--mobile .main::-webkit-scrollbar-thumb { border:
   background: var(--surface-page);
   color: var(--text-body);
 }
-/* Phones: the screen is a frame. Only .main scrolls, the page itself never does, so the tab bar cannot move. */
-.shell--mobile { position: fixed; inset: 0; min-height: 0; flex-direction: column; }
+/* Phones: the screen is a frame. Only .main scrolls, the page itself never does, so the tab bar cannot move.
+   Not position: fixed: iOS 26 gives the status bar the colour of a fixed element as large as the screen, and keeps it
+   when the theme changes (WebKit, LocalFrameView::fixedContainerEdges). Without one, it follows the page background. */
+html:has(.shell--mobile) { overscroll-behavior: none; }
+.shell--mobile { position: absolute; inset: 0; min-height: 0; flex-direction: column; }
 .sidebar {
   width: 248px;
   flex: none;

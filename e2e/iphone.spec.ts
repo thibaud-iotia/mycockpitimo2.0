@@ -77,7 +77,19 @@ async function strayColors(page: Page, rows: number, color: string) {
   }, ['data:image/png;base64,' + png.toString('base64'), color]);
 }
 
-/** What iOS takes the colour of the status bar from. */
+/** Fixed or sticky elements at the top edge: iOS takes the colour of the status bar from them, and may not update it. */
+const fixedAtTop = (page: Page) =>
+  page.evaluate(() => {
+    const found = new Set<string>();
+    for (const x of [10, window.innerWidth / 2, window.innerWidth - 10]) {
+      for (let el = document.elementFromPoint(x, 2); el; el = el.parentElement) {
+        if (['fixed', 'sticky'].includes(getComputedStyle(el).position)) found.add(el.className);
+      }
+    }
+    return [...found];
+  });
+
+/** What iOS takes the colour of the status bar from, without such an element. */
 const barColors = (page: Page) =>
   page.evaluate(() => ({
     meta: document.querySelector('meta[name="theme-color"]')!.getAttribute('content'),
@@ -90,6 +102,7 @@ const LIGHT = { meta: '#F7F7FB', page: 'rgb(247, 247, 251)' };
 /** The page starts in the colour given to the status bar: no edge between them. */
 async function expectTop(page: Page, tone: typeof DARK, rows: number, where?: string) {
   await expect.poll(() => barColors(page), where).toEqual(tone);
+  expect(await fixedAtTop(page), where).toEqual([]);
   expect(await strayColors(page, rows, tone.page), where).toEqual([]);
 }
 
@@ -224,6 +237,19 @@ test.describe('Web app sur iPhone 16', () => {
       await expectTop(page, LIGHT, rows, 'onboarding');
     });
   }
+
+  test('connecté, le haut suit chaque changement de thème', async ({ page, app }) => {
+    await iphone16(page, 0);
+    await app.login();
+    for (let n = 0; n < 2; n++) {
+      await expectTop(page, LIGHT, 2);
+      await page.getByRole('button', { name: /thème sombre/ }).click();
+      await expectTop(page, DARK, 2);
+      await page.getByRole('button', { name: /thème clair/ }).click();
+    }
+    // The page does not bounce and carry the frame away.
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe('none');
+  });
 
   test('au lancement, le haut a déjà la couleur du dernier écran', async ({ page, app }) => {
     // The page before the app runs: what iOS sees first.
