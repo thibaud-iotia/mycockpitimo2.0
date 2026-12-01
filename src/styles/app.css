@@ -34,11 +34,13 @@ body {
   color: var(--text-body);
   -webkit-font-smoothing: antialiased;
 }
-html[data-theme='dark'] body {
+/* Tone of the screen shown (app/screenTone.ts): seen on overscroll, and by iOS, which gives it to the status bar. */
+html[data-screen='dark'] body {
   background: var(--ink-950);
 }
-/* iPhone web app: the page is drawn under the status bar (black-translucent in index.html), whose text is always
-   white. This band keeps it readable in the light theme, and the content does not scroll behind the clock. */
+/* iPhone: iOS draws the status bar above the page, in its colour, and the top inset is 0. Where the page goes under
+   the status bar (icon added with an older version, some iOS versions), this band, in the colour of the page, keeps
+   the content from scrolling behind the clock. */
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -51,11 +53,9 @@ body::before {
   right: 0;
   z-index: 40;
   height: var(--safe-top);
-  background: var(--ink-950);
+  background: inherit;
   pointer-events: none;
 }
-/* Dark screens with their own background up to the top edge. */
-body:has(> #root > .login)::before { content: none; }
 button,
 input,
 textarea {
@@ -704,9 +704,6 @@ html[data-app='desktop']::-webkit-scrollbar-track,
 html[data-app='desktop'] .shell--mobile .main::-webkit-scrollbar-track { margin-top: 36px; background: transparent; }
 html[data-app='desktop']::-webkit-scrollbar-thumb,
 html[data-app='desktop'] .shell--mobile .main::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 99px; background: var(--gray-500) content-box; }
-/* These screens keep one theme: so does the page behind them (seen under the scrollbar). */
-html body:has(> #root > .login) { background: var(--ink-950); }
-html body:has(> #root > .onboarding) { background: var(--gray-50); }
 
 /* ---------------------------------------------------------------- shell */
 .shell {
@@ -724,6 +721,7 @@ html body:has(> #root > .onboarding) { background: var(--gray-50); }
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh; /* iPhone web app in landscape: 100vh includes the status bar */
   background: var(--surface-card);
   border-right: 1px solid var(--border-subtle);
   padding: max(24px, calc(var(--safe-top) + 12px)) 16px 24px;
@@ -864,6 +862,13 @@ html body:has(> #root > .onboarding) { background: var(--gray-50); }
 /* Fits an iPhone screen without scrolling. */
 @media (max-width: 899px) {
   .login__inner { gap: 18px; }
+  /* The glow fades out before the top edge, which continues the status bar (plain colour). */
+  .login {
+    background:
+      radial-gradient(420px 280px at 85% calc(var(--safe-top) + 220px), rgba(255, 61, 87, 0.22), transparent 70%),
+      radial-gradient(500px 400px at 0% 100%, rgba(18, 209, 142, 0.16), transparent 70%),
+      var(--surface-page);
+  }
   .login__card { padding: 20px; gap: 13px; }
 }
 .login__forgot { text-align: center; }

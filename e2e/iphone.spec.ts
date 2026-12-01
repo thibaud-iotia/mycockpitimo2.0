@@ -21,11 +21,12 @@ const ROUTES: [path: string, title: string][] = [
   ['profil', 'Profil'],
 ];
 
-async function iphone16(page: Page) {
-  await page.setViewportSize(SCREEN);
+/** `top`: 0 where iOS draws the status bar above the page (its normal place), else the page goes under it. */
+async function iphone16(page: Page, top = SAFE.top) {
+  await page.setViewportSize({ ...SCREEN, height: top ? SCREEN.height : SCREEN.height - SAFE.top });
   const cdp = await page.context().newCDPSession(page);
   // Newer than the protocol types shipped with Playwright.
-  await cdp.send('Emulation.setSafeAreaInsetsOverride' as 'Emulation.setCPUThrottlingRate', { insets: SAFE } as never);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride' as 'Emulation.setCPUThrottlingRate', { insets: { ...SAFE, top } } as never);
 }
 
 /** Space left between the texts of the page and the edges of the screen. */
@@ -55,6 +56,42 @@ const zoomedFields = (page: Page) =>
       .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16)
       .map((el) => el.outerHTML),
   );
+
+/** Colours painted on the first rows of the screen, other than `color` (give or take the rounding of gradients). */
+async function strayColors(page: Page, rows: number, color: string) {
+  const png = await page.screenshot({ clip: { x: 0, y: 0, width: SCREEN.width, height: rows }, scale: 'css' });
+  return page.evaluate(async ([src, expected]) => {
+    const rgb = expected!.match(/\d+/g)!.map(Number);
+    const img = new Image();
+    img.src = src!;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const px = ctx.getImageData(0, 0, img.width, img.height).data;
+    const seen = new Set<string>();
+    for (let i = 0; i < px.length; i += 4) if (rgb.some((v, n) => Math.abs(v - px[i + n]!) > 2)) seen.add(`rgb(${px[i]}, ${px[i + 1]}, ${px[i + 2]})`);
+    return [...seen];
+  }, ['data:image/png;base64,' + png.toString('base64'), color]);
+}
+
+/** What iOS takes the colour of the status bar from. */
+const barColors = (page: Page) =>
+  page.evaluate(() => ({
+    meta: document.querySelector('meta[name="theme-color"]')!.getAttribute('content'),
+    page: getComputedStyle(document.body).backgroundColor,
+  }));
+
+const DARK = { meta: '#08080C', page: 'rgb(8, 8, 12)' };
+const LIGHT = { meta: '#F7F7FB', page: 'rgb(247, 247, 251)' };
+
+/** The page starts in the colour given to the status bar: no edge between them. */
+async function expectTop(page: Page, tone: typeof DARK, rows: number, where?: string) {
+  await expect.poll(() => barColors(page), where).toEqual(tone);
+  expect(await strayColors(page, rows, tone.page), where).toEqual([]);
+}
 
 const pageScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
 
@@ -131,14 +168,11 @@ test.describe('Web app sur iPhone 16', () => {
   test('connexion : fond jusqu’en haut de l’écran, marges et pas de zoom', async ({ page }) => {
     await page.goto('./#/connexion');
     await expect(page.getByRole('heading', { name: 'Bon retour' })).toBeVisible();
-    await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute('content', 'black-translucent');
     await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover/);
     const login = (await page.locator('.login').boundingBox())!;
     expect(login).toMatchObject({ x: 0, y: 0, width: SCREEN.width });
     expect(login.height).toBeGreaterThanOrEqual(SCREEN.height);
-    expect(await page.evaluate(() => getComputedStyle(document.body, '::before').content)).toBe('none'); // no band over it
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(8, 8, 12)'); // overscroll
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#08080C');
+    await expectTop(page, DARK, SAFE.top);
     expect((await page.locator('.login__inner').boundingBox())!.y).toBeGreaterThanOrEqual(SAFE.top);
     expect(await pageScroll(page)).toBeLessThanOrEqual(0);
     const g = await gutters(page);
@@ -159,20 +193,56 @@ test.describe('Web app sur iPhone 16', () => {
     expect(await zoomedFields(page)).toEqual([]);
   });
 
-  test('thème clair : bande sombre derrière l’heure, contenu en dessous', async ({ page, app }) => {
+  for (const top of [0, SAFE.top]) {
+    test(`le fond monte jusqu’en haut sur tous les écrans (zone sûre ${top} px)`, async ({ page, app }) => {
+      test.slow();
+      await iphone16(page, top);
+      const rows = top || 2; // below, the sign-in glow may begin
+      await page.goto('./#/connexion');
+      await expect(page.getByRole('heading', { name: 'Bon retour' })).toBeVisible();
+      await expectTop(page, DARK, rows, 'connexion');
+      await app.login();
+      for (const tone of [LIGHT, DARK]) {
+        if (tone === DARK) await page.getByRole('button', { name: /thème sombre/ }).click();
+        for (const [route, title] of ROUTES) {
+          const where = `${tone.meta} ${route}`;
+          await page.goto(`./#/${route}`);
+          await expect(app.heading(title)).toBeVisible();
+          await expectTop(page, tone, rows, where);
+          if (!top) continue;
+          // The content never shows behind the clock.
+          await page.locator('.main').evaluate((el) => el.scrollTo(0, 120));
+          expect(await strayColors(page, rows, tone.page), where).toEqual([]);
+          await page.locator('.main').evaluate((el) => el.scrollTo(0, 0));
+        }
+        await page.goto('./#/');
+        await expect(app.heading('Bonjour Jean')).toBeVisible();
+        expect((await page.locator('.page-header').boundingBox())!.y).toBeGreaterThan(top);
+      }
+      await page.goto('./#/bienvenue'); // always light
+      await expect(page.locator('.onboarding__title')).toBeVisible();
+      await expectTop(page, LIGHT, rows, 'onboarding');
+    });
+  }
+
+  test('au lancement, le haut a déjà la couleur du dernier écran', async ({ page, app }) => {
+    // The page before the app runs: what iOS sees first.
+    const launch = async (tone: typeof DARK) => {
+      await page.goto('about:blank');
+      await page.route('**/assets/*.js', (r) => r.abort());
+      await page.goto('./');
+      await expect(page.locator('#root')).toBeEmpty();
+      await expectTop(page, tone, SAFE.top);
+      await page.unroute('**/assets/*.js');
+      await page.goto('about:blank');
+    };
+    await launch(DARK); // first launch: sign-in
     await app.login();
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#F7F7FB');
-    const band = () =>
-      page.evaluate(() => {
-        const s = getComputedStyle(document.body, '::before');
-        return { position: s.position, top: s.top, height: s.height, color: s.backgroundColor };
-      });
-    const dark = { position: 'fixed', top: '0px', height: `${SAFE.top}px`, color: 'rgb(8, 8, 12)' };
-    expect(await band()).toEqual(dark);
-    expect((await page.locator('.page-header').boundingBox())!.y).toBeGreaterThan(SAFE.top);
+    await launch(LIGHT);
+    await page.goto('./#/');
     await page.getByRole('button', { name: /thème sombre/ }).click();
-    expect(await band()).toEqual(dark);
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#08080C');
+    await expect.poll(() => barColors(page)).toEqual(DARK);
+    await launch(DARK);
   });
 
   test('panneau des notifications sous l’en-tête, dans les marges', async ({ page, app }) => {

@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { dateTimeLong, firstName, initials } from '@/domain/format';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Button, Monogram, Wordmark, cx } from '@/ui/primitives';
 import { NotificationBell } from './NotificationBell';
+import { isDarkScreen } from './screenTone';
 import { TitleBar } from './TitleBar';
 import { useCockpit, useCockpitData, useRepoMutation, useSession, useTheme } from './providers';
 import { useIsDesktop } from './useIsDesktop';
@@ -176,7 +178,8 @@ export function AppShell() {
 
 // ---------------------------------------------------------------- guards
 export function Splash() {
-  const { dark } = useTheme();
+  // The next screen is not known yet (sign-in is always dark): keep the tone of the previous one, or of the last launch.
+  const [dark] = useState(isDarkScreen);
   return (
     <div className="splash" aria-busy="true">
       <TitleBar dark={dark} />

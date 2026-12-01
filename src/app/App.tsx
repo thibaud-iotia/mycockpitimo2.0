@@ -18,7 +18,7 @@ import { Profile } from '@/screens/Profile';
 import { Trends } from '@/screens/Trends';
 import { AppShell, RequireAuth, RequireCockpit } from './AppShell';
 import { AppProviders } from './providers';
-import { ThemeRoot } from './ThemeRoot';
+import { PlatformRoot } from './PlatformRoot';
 
 /** Opt in to React Router v7 behaviours now (silences deprecation warnings, eases the upgrade). */
 export const ROUTER_FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
@@ -59,7 +59,7 @@ export function AppRoutes() {
 export function App({ repo }: { repo: Repository }) {
   return (
     <AppProviders repo={repo}>
-      <ThemeRoot />
+      <PlatformRoot />
       <HashRouter future={ROUTER_FUTURE}>
         <AppRoutes />
       </HashRouter>

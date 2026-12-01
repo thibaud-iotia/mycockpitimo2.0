@@ -1,19 +1,22 @@
 <!doctype html>
-<html lang="fr" data-theme="light">
+<html lang="fr" data-screen="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Mycockpitimo</title>
     <meta name="description" content="Vérifiez vos charges de copropriété en 30 secondes. Chaque quote-part, recalculée au tantième près." />
-    <meta name="theme-color" content="#F7F7FB" />
+    <!-- First launch: sign-in, dark. Then src/app/screenTone.ts, and boot.js for the next launches. -->
+    <meta name="theme-color" content="#08080C" />
+    <script src="/boot.js"></script>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
     <!-- iOS: home-screen web app ("raccourci iPhone") -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <!-- Full screen: the page goes up under the status bar. Read by iOS when the icon is added to the home screen. -->
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- No apple-mobile-web-app-status-bar-style: iOS then gives the status bar the colour of the page. "default" and
+         "black-translucent" draw a strip or a dark veil there (iOS 26.1+, https://bugs.webkit.org/show_bug.cgi?id=317153).
+         Read by iOS when the icon is added to the home screen. -->
     <meta name="apple-mobile-web-app-title" content="Mycockpit" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   </head>
